@@ -54,7 +54,7 @@
 - [x] Build Organizer Settings (event details & timezone, email sender name, portal branding accent/logo, team members, read-only plan & add-ons)
 - [x] Build Compare view (`/prototype/compare`) with dual side-by-side iframes under two flag sets
 - [x] Build optional numbered Feedback Pins overlay
-- [ ] Write repo extras: `.github/copilot-instructions.md`, `.github/prompts/new-idea.prompt.md`, `.devcontainer/devcontainer.json`, `.github/workflows/ci.yml`, `.github/workflows/deploy.yml`, `README.md`
+- [x] Write repo extras: `.github/copilot-instructions.md`, `.github/prompts/new-idea.prompt.md`, `.devcontainer/devcontainer.json`, `.github/workflows/ci.yml`, `.github/workflows/deploy.yml`, `README.md`
 
 ## Milestone 6: Testing, Sub-path Build & Visual Verification
 - [ ] Write comprehensive Vitest + Testing Library + MSW Node tests covering all Section 11 criteria:
