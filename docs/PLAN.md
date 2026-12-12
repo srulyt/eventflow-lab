@@ -57,15 +57,15 @@
 - [x] Write repo extras: `.github/copilot-instructions.md`, `.github/prompts/new-idea.prompt.md`, `.devcontainer/devcontainer.json`, `.github/workflows/ci.yml`, `.github/workflows/deploy.yml`, `README.md`
 
 ## Milestone 6: Testing, Sub-path Build & Visual Verification
-- [ ] Write comprehensive Vitest + Testing Library + MSW Node tests covering all Section 11 criteria:
-  - [ ] Seed determinism
-  - [ ] Title-only search
-  - [ ] Reservation rules (full, closed, overlap, cancel, addon)
-  - [ ] Change alerts (time/room only, hourly batches, coalescing)
-  - [ ] Interest ramp (zero before publishing, never decreasing)
-  - [ ] Scan data appearing only after 02:00 UTC nightly run
-  - [ ] Every top-level route rendering against the mock API
-- [ ] Run `npm run check` (typecheck, lint, test, build) and resolve all warnings/errors
-- [ ] Verify production build served from a sub-path (e.g. `/eventflow-lab/`) with MSW working
-- [ ] Browser-verify all personas and routes at 375px and 1280px via Playwright, fixing any console errors or layout issues
-- [ ] Final commit and summary
+- [x] Write Vitest + Testing Library + MSW Node tests covering Section 11:
+  - [x] Seed determinism
+  - [x] Title-only search
+  - [x] Reservation rules (full, closed, overlap, cancel, add-on)
+  - [x] Change alerts (time/room only, hourly batches, coalescing)
+  - [x] Interest ramp and quarter-hour refresh
+  - [x] Scan data appearing only after the 02:00 UTC nightly run
+  - [x] Every top-level route rendering against the mock API
+- [x] Run `npm run check` (typecheck, lint, test, build) and resolve all warnings/errors
+- [x] Verify the production build at `/eventflow-lab/` with a controlling MSW service worker
+- [x] Walk persona and toolkit routes at 375px and 1280px in Chromium; verify test checkout, staff queue persistence, CSV import, and hourly alerts, with no console warnings/errors or off-origin requests
+- [x] Final commit and summary

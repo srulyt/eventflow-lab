@@ -40,7 +40,7 @@ import { PERSONA_LIST, PERSONAS, type PersonaId } from './personas'
 import { CLOCK_PRESETS } from './clock'
 import { FLAG_REGISTRY } from './flags'
 import { SCENARIO_LIST, SCENARIOS, type ScenarioId } from '@/mocks/scenarios'
-import { exportDbJson, importDbJson } from '@/mocks/db'
+import { exportPrototypeData, importPrototypeData } from '@/api/prototype'
 import { formatEventDateTimeFull, localToUtcIso, toZoned } from '@/lib/time'
 import { triggerFileDownload } from '@/lib/format'
 import { useAccounts, useAccountDetail } from '@/api/hooks'
@@ -113,6 +113,8 @@ export function DemoPanel() {
       invalidateAll()
       navigate(def.route)
       toast.success(`Loaded scenario: ${def.name}`)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not load scenario')
     } finally {
       setBusy(false)
     }
@@ -125,15 +127,21 @@ export function DemoPanel() {
       invalidateAll()
       navigate('/organizer/evt-dataops-2027/sessions')
       toast.success('Demo reset to default state')
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not reset demo')
     } finally {
       setBusy(false)
     }
   }
 
   const handleExport = async () => {
-    const json = await exportDbJson()
-    triggerFileDownload(json, 'eventflow-prototype-state.json', 'application/json')
-    toast.success('Exported mock database JSON')
+    try {
+      const data = await exportPrototypeData()
+      triggerFileDownload(JSON.stringify(data, null, 2), 'eventflow-prototype-state.json', 'application/json')
+      toast.success('Exported mock database JSON')
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not export demo state')
+    }
   }
 
   const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -141,7 +149,7 @@ export function DemoPanel() {
     if (!file) return
     try {
       const text = await file.text()
-      await importDbJson(text)
+      await importPrototypeData(text)
       invalidateAll()
       toast.success('Imported state JSON successfully')
     } catch (err) {

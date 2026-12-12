@@ -37,7 +37,8 @@ export function OrganizerReportsPage() {
   const [trackFilter, setTrackFilter] = useState('all')
   const [sortBy, setSortBy] = useState<'time' | 'utilization_desc' | 'scanned_desc'>('time')
 
-  const { data: eventData } = useEventDetail(eventId)
+  const eventQuery = useEventDetail(eventId)
+  const eventData = eventQuery.data
   const hasSessionScan = eventData?.account.hasSessionScan ?? false
   const {
     data: attendance,
@@ -46,8 +47,10 @@ export function OrganizerReportsPage() {
     error: attErrObj,
     refetch: refetchAtt,
   } = useAttendanceReport(eventId, hasSessionScan)
-  const { data: overview } = useEventOverview(eventId)
-  const { data: payouts, isLoading: payLoading } = usePayoutsReport(eventId)
+  const overviewQuery = useEventOverview(eventId)
+  const overview = overviewQuery.data
+  const payoutQuery = usePayoutsReport(eventId)
+  const payouts = payoutQuery.data
 
   const timeZone = eventData?.event.timeZone ?? 'America/Chicago'
 
@@ -65,6 +68,9 @@ export function OrganizerReportsPage() {
     }
     return rows
   }, [attendance, trackFilter, sortBy])
+
+  if (eventQuery.isLoading) return <LoadingState rows={6} label="Loading reports" />
+  if (eventQuery.isError) return <ErrorState message={eventQuery.error.message} onRetry={() => void eventQuery.refetch()} />
 
   const handleExportAttendance = () => {
     downloadCsv(
@@ -97,8 +103,8 @@ export function OrganizerReportsPage() {
         </p>
       </div>
 
-      <Tabs defaultValue={hasSessionScan ? 'attendance' : 'registrations'}>
-        <TabsList>
+      <Tabs key={eventId} defaultValue={hasSessionScan ? 'attendance' : 'registrations'}>
+        <TabsList className="h-auto max-w-full flex-wrap justify-start">
           <TabsTrigger value="attendance" disabled={!hasSessionScan}>
             Session Attendance {!hasSessionScan ? '(Enterprise)' : ''}
           </TabsTrigger>
@@ -164,8 +170,8 @@ export function OrganizerReportsPage() {
               description="Scan data appears in reports the next morning after the nightly 02:00 UTC processing run. Advance the demo clock past the event or view HealthTech Forward 2026."
             />
           ) : (
-            <div className="rounded-lg border border-neutral-200 overflow-x-auto max-h-[65vh] overflow-y-auto">
-              <Table>
+            <div className="overflow-hidden rounded-lg border border-neutral-200">
+              <Table containerClassName="max-h-[65vh] overflow-auto" aria-label="Session attendance">
                 <TableHeader className="sticky top-0 bg-neutral-50 z-10">
                   <TableRow>
                     <TableHead>Session</TableHead>
@@ -229,8 +235,12 @@ export function OrganizerReportsPage() {
 
         {/* REGISTRATIONS SUMMARY */}
         <TabsContent value="registrations" className="space-y-4 pt-3">
-          {!overview ? (
+          {overviewQuery.isLoading ? (
             <LoadingState rows={4} label="Loading registration report" />
+          ) : overviewQuery.isError ? (
+            <ErrorState message={overviewQuery.error.message} onRetry={() => void overviewQuery.refetch()} />
+          ) : !overview?.ticketBreakdown.length ? (
+            <EmptyState title="No registration data" description="Ticket totals will appear when tickets are configured." />
           ) : (
             <div className="rounded-lg border border-neutral-200 overflow-hidden">
               <Table>
@@ -274,8 +284,10 @@ export function OrganizerReportsPage() {
             </AlertDescription>
           </Alert>
 
-          {payLoading ? (
+          {payoutQuery.isLoading ? (
             <LoadingState rows={4} label="Loading payouts" />
+          ) : payoutQuery.isError ? (
+            <ErrorState message={payoutQuery.error.message} onRetry={() => void payoutQuery.refetch()} />
           ) : (
             <>
               <section className="space-y-2">

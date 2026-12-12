@@ -42,8 +42,8 @@ export const DATAOPS_2027_SESSION_DETAILS: Record<string, SessionDetailFixture> 
     abstract:
       'Privacy controls break down when bolted on after ingestion. This talk demonstrates practical privacy engineering patterns—tokenization at the edge, purpose-bound access views, and automated deletion workflows—that integrate cleanly into modern lakehouses.',
     speakers: [
-      { name: 'claire-o', role: 'Principal Privacy Engineer', company: 'Northbeam' },
-    ].map((s) => ({ ...s, name: 'Claire Okafor' })),
+      { name: 'Claire Okafor', role: 'Principal Privacy Engineer', company: 'Northbeam' },
+    ],
     tags: ['privacy', 'security', 'tokenization', 'intermediate'],
   },
   'DO27-005': {
@@ -84,8 +84,8 @@ export const DATAOPS_2027_SESSION_DETAILS: Record<string, SessionDetailFixture> 
     speakers: [
       { name: 'Nadia Benali', role: 'VP of Data Science', company: 'Kestrel Insurance', isModerator: true },
       { name: 'Owen Gallagher', role: 'Staff ML Engineer', company: 'Kestrel Insurance' },
-      { name: 'Priya Sundaram', role: 'Applied AI Lead', company: 'Northbeam' },
-      { name: 'Lucas Meyer', role: 'Principal Scientist', company: 'Bluefin AI' },
+      { name: 'Priya Sundaram', role: 'Applied AI Lead', company: 'Kestrel Insurance' },
+      { name: 'Lucas Meyer', role: 'Principal Scientist', company: 'Kestrel Insurance' },
     ],
     tags: ['rag', 'evaluation', 'llm', 'intermediate'],
   },
@@ -121,8 +121,8 @@ export const DATAOPS_2027_SESSION_DETAILS: Record<string, SessionDetailFixture> 
     speakers: [
       { name: 'Darius Coleman', role: 'Distinguished Engineer', company: 'Mosaic Bank', isModerator: true },
       { name: 'Ananya Rao', role: 'Streaming Platform Lead', company: 'Mosaic Bank' },
-      { name: 'Henrik Solberg', role: 'Staff Engineer', company: 'Vector Freight' },
-      { name: 'Kendra Wallace', role: 'Principal Architect', company: 'Lattice Labs' },
+      { name: 'Henrik Solberg', role: 'Staff Engineer', company: 'Mosaic Bank' },
+      { name: 'Kendra Wallace', role: 'Principal Architect', company: 'Mosaic Bank' },
     ],
     tags: ['streaming', 'kafka', 'architecture', 'advanced'],
   },
@@ -189,8 +189,8 @@ export const DATAOPS_2027_SESSION_DETAILS: Record<string, SessionDetailFixture> 
     speakers: [
       { name: 'Fiona Grant', role: 'ML Engineering Lead', company: 'Mosaic Bank', isModerator: true },
       { name: 'Samir Nassar', role: 'Senior ML Engineer', company: 'Mosaic Bank' },
-      { name: 'Tess Callahan', role: 'Data Scientist', company: 'Pebble Health' },
-      { name: 'Bram De Vries', role: 'Head of ML', company: 'Tern Analytics' },
+      { name: 'Tess Callahan', role: 'Data Scientist', company: 'Mosaic Bank' },
+      { name: 'Bram De Vries', role: 'Head of ML', company: 'Mosaic Bank' },
     ],
     tags: ['mlops', 'small-teams', 'deployment', 'intermediate'],
   },
@@ -233,8 +233,8 @@ export const DATAOPS_2027_SESSION_DETAILS: Record<string, SessionDetailFixture> 
     speakers: [
       { name: 'Grant Holloway', role: 'Director of Product Analytics', company: 'Pebble Health', isModerator: true },
       { name: 'Mina Choi', role: 'Staff Product Analyst', company: 'Pebble Health' },
-      { name: 'Andre Baptiste', role: 'Analytics Lead', company: 'Quantive' },
-      { name: 'Clara Holm', role: 'Head of Insights', company: 'Orchid Systems' },
+      { name: 'Andre Baptiste', role: 'Analytics Lead', company: 'Pebble Health' },
+      { name: 'Clara Holm', role: 'Head of Insights', company: 'Pebble Health' },
     ],
     tags: ['product-analytics', 'b2b', 'metrics', 'intro'],
   },
@@ -458,8 +458,8 @@ export const DATAOPS_2027_SESSION_DETAILS: Record<string, SessionDetailFixture> 
     speakers: [
       { name: 'Victor Alvarez', role: 'VP of Data', company: 'Bluefin AI', isModerator: true },
       { name: 'Naomi Brooks', role: 'Head of Analytics', company: 'Bluefin AI' },
-      { name: 'Greg Halvorsen', role: 'Director of Data Platform', company: 'Vector Freight' },
-      { name: 'Seema Iyer', role: 'Chief Data Officer', company: 'Helios Data' },
+      { name: 'Greg Halvorsen', role: 'Director of Data Platform', company: 'Bluefin AI' },
+      { name: 'Seema Iyer', role: 'Chief Data Officer', company: 'Bluefin AI' },
     ],
     tags: ['operating-model', 'org-design', 'leadership', 'intermediate'],
   },
@@ -477,8 +477,8 @@ export const DATAOPS_2027_SESSION_DETAILS: Record<string, SessionDetailFixture> 
     speakers: [
       { name: 'Laura Chen', role: 'Director of Data Engineering', company: 'Northbeam', isModerator: true },
       { name: 'Paul Kowalczyk', role: 'Staff Data Engineer', company: 'Northbeam' },
-      { name: 'Devin Ross', role: 'Principal Engineer', company: 'Orchid Systems' },
-      { name: 'Amina Diallo', role: 'Lead Data Engineer', company: 'Kestrel Insurance' },
+      { name: 'Devin Ross', role: 'Principal Engineer', company: 'Northbeam' },
+      { name: 'Amina Diallo', role: 'Lead Data Engineer', company: 'Northbeam' },
     ],
     tags: ['batch', 'pipelines', 'architecture', 'intro'],
   },
@@ -488,8 +488,8 @@ export const DATAOPS_2027_SESSION_DETAILS: Record<string, SessionDetailFixture> 
     speakers: [
       { name: 'Martin Ellis', role: 'VP of Analytics', company: 'Bluefin AI', isModerator: true },
       { name: 'Sofia Lind', role: 'BI Architect', company: 'Bluefin AI' },
-      { name: 'Rajiv Nair', role: 'Staff Platform Engineer', company: 'Granite Cloud' },
-      { name: 'Tessa Wu', role: 'Analytics Lead', company: 'Tern Analytics' },
+      { name: 'Rajiv Nair', role: 'Staff Platform Engineer', company: 'Bluefin AI' },
+      { name: 'Tessa Wu', role: 'Analytics Lead', company: 'Bluefin AI' },
     ],
     tags: ['lakehouse', 'bi', 'open-formats', 'intro'],
   },
@@ -539,8 +539,8 @@ export const DATAOPS_2027_SESSION_DETAILS: Record<string, SessionDetailFixture> 
     speakers: [
       { name: 'Rachel Foster', role: 'Head of Product Analytics', company: 'Tern Analytics', isModerator: true },
       { name: 'Omar Mansour', role: 'Principal Frontend & Data Engineer', company: 'Tern Analytics' },
-      { name: 'Kira Sato', role: 'Director of Engineering', company: 'Quantive' },
-      { name: 'Benji Carter', role: 'Analytics Architect', company: 'Pebble Health' },
+      { name: 'Kira Sato', role: 'Director of Engineering', company: 'Tern Analytics' },
+      { name: 'Benji Carter', role: 'Analytics Architect', company: 'Tern Analytics' },
     ],
     tags: ['embedded-analytics', 'multi-tenant', 'bi', 'intermediate'],
   },
@@ -562,7 +562,7 @@ export const DATAOPS_2027_SESSION_DETAILS: Record<string, SessionDetailFixture> 
   },
   'DO27-065': {
     abstract:
-      'Senior data leaders share candid perspectives on navigating executive rooms, sponsoring emerging technical leaders, and building resilient high-trust teams across enterprise organizations.',
+      'Senior data leaders share candid perspectives on navigating executive rooms and sponsoring emerging technical leaders. Hear specific ways to make stretch assignments and promotion criteria more transparent.',
     speakers: [
       { name: 'Monica Patel', role: 'SVP of Data & Analytics', company: 'Quantive' },
       { name: 'Heather Caldwell', role: 'VP of Data Engineering', company: 'Quantive' },
@@ -640,8 +640,8 @@ export const DATAOPS_2027_SESSION_DETAILS: Record<string, SessionDetailFixture> 
     speakers: [
       { name: 'Whitney Cole', role: 'Head of Analytics Engineering', company: 'Granite Cloud', isModerator: true },
       { name: 'Marco Bellini', role: 'Staff Analytics Engineer', company: 'Granite Cloud' },
-      { name: 'Jada Thompson', role: 'Senior Analytics Engineer', company: 'Mosaic Bank' },
-      { name: 'Eliot Park', role: 'Analytics Engineering Manager', company: 'Arcadia Retail' },
+      { name: 'Jada Thompson', role: 'Senior Analytics Engineer', company: 'Granite Cloud' },
+      { name: 'Eliot Park', role: 'Analytics Engineering Manager', company: 'Granite Cloud' },
     ],
     tags: ['careers', 'analytics-engineering', 'growth', 'intro'],
   },
@@ -684,8 +684,8 @@ export const DATAOPS_2027_SESSION_DETAILS: Record<string, SessionDetailFixture> 
     speakers: [
       { name: 'Caleb Brooks', role: 'Principal Data Engineer', company: 'Lattice Labs', isModerator: true },
       { name: 'Nadia Yusuf', role: 'Staff Data Engineer', company: 'Lattice Labs' },
-      { name: 'Rory Callahan', role: 'Lead Data Engineer', company: 'Juniper Media' },
-      { name: 'Mei-Ling Zhou', role: 'Data Architect', company: 'Helios Data' },
+      { name: 'Rory Callahan', role: 'Lead Data Engineer', company: 'Lattice Labs' },
+      { name: 'Mei-Ling Zhou', role: 'Data Architect', company: 'Lattice Labs' },
     ],
     tags: ['idempotency', 'pipelines', 'reliability', 'intro'],
   },
@@ -719,8 +719,8 @@ export const DATAOPS_2027_SESSION_DETAILS: Record<string, SessionDetailFixture> 
     speakers: [
       { name: 'Alicia Nguyen', role: 'VP of Data', company: 'Arcadia Retail', isModerator: true },
       { name: 'Brenton Cole', role: 'Director of Analytics', company: 'Arcadia Retail' },
-      { name: 'Farida Khan', role: 'VP of Engineering', company: 'Kestrel Insurance' },
-      { name: 'Graham Pearce', role: 'Distinguished Engineer', company: 'Northbeam' },
+      { name: 'Farida Khan', role: 'VP of Engineering', company: 'Arcadia Retail' },
+      { name: 'Graham Pearce', role: 'Distinguished Engineer', company: 'Arcadia Retail' },
     ],
     tags: ['career-ladders', 'leadership', 'management', 'intermediate'],
   },
@@ -767,7 +767,7 @@ export const DATAOPS_2027_SESSION_DETAILS: Record<string, SessionDetailFixture> 
   },
   'DO27-089': {
     abstract:
-      'An interactive executive roundtable tackling the toughest trade-offs facing data leaders in 2027—AI spend governance, org consolidation, and platform modernization under flat budgets.',
+      'This executive workshop explores AI spend governance, team consolidation, and platform modernization under flat budgets. Participants use a mock budget review to practice explaining what they would fund, defer, or stop.',
     speakers: [
       { name: 'Rebecca Thornton', role: 'Chief Data Officer', company: 'Lattice Labs' },
       { name: 'Ian Gallagher', role: 'SVP of Platform', company: 'Lattice Labs' },
@@ -788,8 +788,8 @@ export const DATAOPS_2027_SESSION_DETAILS: Record<string, SessionDetailFixture> 
     speakers: [
       { name: 'Gina Morales', role: 'Director of Data Engineering', company: 'Mosaic Bank', isModerator: true },
       { name: 'Keith Watanabe', role: 'Staff Data Engineer', company: 'Mosaic Bank' },
-      { name: 'Daria Kozlova', role: 'Principal Engineer', company: 'Tern Analytics' },
-      { name: 'Samir Patel', role: 'Lead Data Engineer', company: 'Vector Freight' },
+      { name: 'Daria Kozlova', role: 'Principal Engineer', company: 'Mosaic Bank' },
+      { name: 'Samir Patel', role: 'Lead Data Engineer', company: 'Mosaic Bank' },
     ],
     tags: ['late-data', 'pipelines', 'debugging', 'advanced'],
   },
@@ -813,9 +813,9 @@ export const DATAOPS_2027_SESSION_DETAILS: Record<string, SessionDetailFixture> 
     abstract:
       'Stay ahead of evolving global AI and privacy mandates taking effect across 2026 and 2027. Work through practical readiness checklists translating legal obligations into concrete data-catalog, consent, and audit controls.',
     speakers: [
-      { name: 'catherine-w', role: 'Chief Privacy Officer', company: 'Northbeam' },
+      { name: 'Catherine Walsh', role: 'Chief Privacy Officer', company: 'Northbeam' },
       { name: 'Daniel Cho', role: 'Compliance Architect', company: 'Northbeam' },
-    ].map((s) => (s.name === 'catherine-w' ? { ...s, name: 'Catherine Walsh' } : s)),
+    ],
     tags: ['regulation', 'compliance', 'ai-act', 'advanced'],
   },
   'DO27-095': {
@@ -832,8 +832,8 @@ export const DATAOPS_2027_SESSION_DETAILS: Record<string, SessionDetailFixture> 
     speakers: [
       { name: 'Richard Alvarez', role: 'VP of Cloud FinOps', company: 'Mosaic Bank', isModerator: true },
       { name: 'Kelsey Brooks', role: 'Platform Finance Partner', company: 'Mosaic Bank' },
-      { name: 'Jules Martin', role: 'Head of Data Platform', company: 'Orchid Systems' },
-      { name: 'Tariq Al-Jamil', role: 'Engineering Manager', company: 'Helios Data' },
+      { name: 'Jules Martin', role: 'Head of Data Platform', company: 'Mosaic Bank' },
+      { name: 'Tariq Al-Jamil', role: 'Engineering Manager', company: 'Mosaic Bank' },
     ],
     tags: ['cost-allocation', 'finops', 'chargeback', 'intro'],
   },

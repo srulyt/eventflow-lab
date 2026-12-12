@@ -18,7 +18,7 @@ import {
   usePortalSessions,
   useToggleStar,
 } from '@/api/hooks'
-import { PRIYANKA_ATTENDEE_ID } from '@/mocks/seed/dataops2027'
+import { PRIYANKA_ATTENDEE_ID } from '@/prototype/personas'
 import {
   formatEventDateTimeFull,
   formatEventDayKey,

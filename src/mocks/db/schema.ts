@@ -126,6 +126,7 @@ export interface RegistrationRecord {
   ticketTypeName: string
   addonIds: string[]
   dietaryRequirements?: string
+  answers?: Record<string, string>
   discountCode?: string
   amountPaidCents: number
   status: RegistrationStatus
@@ -156,6 +157,7 @@ export interface StarRecord {
   sessionId: string
   attendeeId: string
   createdAt: string // UTC ISO
+  removedAt?: string
   reminderEnabled: boolean
 }
 
@@ -333,7 +335,7 @@ export interface MockDatabase {
    * Explicit attendee delta overrides relative to initial seed (so un-starring a seeded session
    * or starring a new one reflects in Interest without breaking deterministic ramp).
    */
-  interestDeltas: Record<string, number>
+  interestDeltas: Record<string, { at: string; change: 1 | -1 }[]>
   reservations: Record<string, ReservationRecord>
   pendingChangeAlerts: Record<string, PendingChangeAlertRecord>
   announcements: Record<string, AnnouncementRecord>

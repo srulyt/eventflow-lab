@@ -40,6 +40,7 @@ import { Separator } from '@/components/ui/separator'
 import { EmptyState, ErrorState, LoadingState } from '@/components/shared/StateViews'
 import {
   useEventDetail,
+  useExportRegistrations,
   useOfferWaitlistTicket,
   useRegistrationAction,
   useRegistrations,
@@ -67,13 +68,16 @@ export function OrganizerRegistrationsPage() {
   })
 
   const regAction = useRegistrationAction(eventId ?? '')
+  const exportRegistrations = useExportRegistrations(eventId)
   const offerWaitlist = useOfferWaitlistTicket(eventId ?? '')
 
   const timeZone = eventData?.event.timeZone ?? 'America/Chicago'
   const totalPages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1
 
-  const handleExportCsv = () => {
-    const rows = (data?.items ?? []).map((r) => ({
+  const handleExportCsv = async () => {
+    try {
+    const { items } = await exportRegistrations.mutateAsync({ q: search, ticketTypeId: ticketFilter, status: statusFilter })
+    const rows = items.map((r) => ({
       name: `${r.firstName} ${r.lastName}`,
       email: r.email,
       company: r.company,
@@ -85,6 +89,9 @@ export function OrganizerRegistrationsPage() {
     }))
     downloadCsv(rows, `${eventData?.event.slug ?? 'event'}-registrations.csv`)
     toast.success(`Exported ${rows.length} registrations to CSV`)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not export registrations')
+    }
   }
 
   const runAttendeeAction = async (
@@ -124,14 +131,14 @@ export function OrganizerRegistrationsPage() {
             Manage attendees, ticket tiers, discount codes, event-level ticket waitlist, and registration form questions.
           </p>
         </div>
-        <Button variant="outline" size="sm" onClick={handleExportCsv}>
+        <Button variant="outline" size="sm" disabled={!data?.total || exportRegistrations.isPending} onClick={() => void handleExportCsv()}>
           <Download className="h-4 w-4 mr-1.5" />
           Export CSV
         </Button>
       </div>
 
       <Tabs defaultValue="attendees">
-        <TabsList>
+        <TabsList className="h-auto max-w-full flex-wrap justify-start">
           <TabsTrigger value="attendees">
             Attendees {data ? `(${formatNumber(data.total)})` : ''}
           </TabsTrigger>
@@ -234,7 +241,9 @@ export function OrganizerRegistrationsPage() {
                         onClick={() => setSelectedAttendee(r)}
                       >
                         <TableCell className="font-medium text-neutral-900 whitespace-nowrap">
-                          {r.firstName} {r.lastName}
+                          <Button variant="link" className="h-auto p-0" onClick={(e) => { e.stopPropagation(); setSelectedAttendee(r) }}>
+                            {r.firstName} {r.lastName}
+                          </Button>
                         </TableCell>
                         <TableCell className="text-xs text-neutral-600">{r.email}</TableCell>
                         <TableCell className="text-sm text-neutral-700">{r.company}</TableCell>

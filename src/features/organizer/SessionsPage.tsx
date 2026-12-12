@@ -100,6 +100,7 @@ interface ParsedImportRow {
   sessionId?: string
   date: string
   start_time: string
+  end_time: string
   track: string
   title: string
   format: SessionFormat
@@ -234,6 +235,10 @@ export function OrganizerSessionsPage() {
     }
     const startTime = localToUtcIso(form.date, form.startClock, timeZone)
     const endTime = localToUtcIso(form.date, form.endClock, timeZone)
+    if (endTime <= startTime) {
+      toast.error('End time must be after start time')
+      return
+    }
     const capacityNum = form.roomCapacity.trim() ? Number(form.roomCapacity) : null
     if (capacityNum !== null && (Number.isNaN(capacityNum) || capacityNum < 1)) {
       toast.error('Room capacity must be a positive number or left blank')
@@ -245,7 +250,7 @@ export function OrganizerSessionsPage() {
       .filter(Boolean)
       .map((line) => {
         const [name, role = 'Speaker', company = ''] = line.split('|').map((p) => p.trim())
-        return { name, role, company }
+        return { name, role, company, isModerator: editingSession?.speakers.find((speaker) => speaker.name === name)?.isModerator }
       })
     const tags = form.tagsText
       .split(',')
@@ -321,6 +326,7 @@ export function OrganizerSessionsPage() {
       const title = (r.title || '').trim()
       const date = (r.date || '').trim()
       const start_time = (r.start_time || '').trim()
+      const end_time = (r.end_time || '').trim()
       const track = (r.track || '').trim() || 'General'
       const room = (r.room || '').trim() || 'Main Hall'
       const rawFormat = (r.format || 'Talk').trim() as SessionFormat
@@ -330,11 +336,17 @@ export function OrganizerSessionsPage() {
       const capRaw = (r.room_capacity || '').trim()
       const room_capacity = capRaw ? Number(capRaw) : null
 
-      let rowErr: string | undefined
-      if (!title) rowErr = 'Missing title'
-      else if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) rowErr = 'Invalid date (use YYYY-MM-DD)'
-      else if (!/^\d{2}:\d{2}$/.test(start_time)) rowErr = 'Invalid start_time (use HH:mm)'
-      else if (room_capacity !== null && (Number.isNaN(room_capacity) || room_capacity <= 0)) {
+      const day = new Date(`${date}T12:00:00Z`)
+      const isDate = /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(day.getTime()) && day.toISOString().startsWith(date)
+      const isTime = /^(?:[01]\d|2[0-3]):[0-5]\d$/
+      let rowErr = parsed.errors.find((e) => e.row === idx || e.row === undefined)?.message
+      if (!rowErr && !title) rowErr = 'Missing title'
+      else if (!rowErr && !isDate) rowErr = 'Invalid date (use YYYY-MM-DD)'
+      else if (!rowErr && !isTime.test(start_time)) rowErr = 'Invalid start time (use HH:mm)'
+      else if (!rowErr && end_time && (!isTime.test(end_time) || end_time <= start_time)) rowErr = 'End time must be later than start time'
+      else if (!rowErr && !VALID_FORMATS.includes(rawFormat)) rowErr = 'Unknown session format'
+      else if (!rowErr && !VALID_LEVELS.includes(rawLevel)) rowErr = 'Unknown session level'
+      else if (!rowErr && room_capacity !== null && (!Number.isInteger(room_capacity) || room_capacity <= 0)) {
         rowErr = 'Invalid room_capacity'
       }
 
@@ -343,6 +355,7 @@ export function OrganizerSessionsPage() {
         sessionId: (r.session_id || '').trim() || undefined,
         date,
         start_time,
+        end_time,
         track,
         title,
         format,
@@ -362,7 +375,7 @@ export function OrganizerSessionsPage() {
     try {
       const payload = validImportRows.map((r) => {
         const startTime = localToUtcIso(r.date, r.start_time, timeZone)
-        const endTime = addMinutesUtc(startTime, r.format === 'Workshop' ? 65 : 50)
+        const endTime = r.end_time ? localToUtcIso(r.date, r.end_time, timeZone) : addMinutesUtc(startTime, r.format === 'Workshop' ? 65 : 50)
         return {
           sessionId: r.sessionId,
           title: r.title,
@@ -716,8 +729,8 @@ export function OrganizerSessionsPage() {
           }
         />
       ) : (
-        <div className="rounded-lg border border-neutral-200 overflow-x-auto max-h-[68vh] overflow-y-auto">
-          <Table>
+        <div className="overflow-hidden rounded-lg border border-neutral-200">
+          <Table containerClassName="max-h-[68vh] overflow-auto" aria-label="Organizer sessions">
             <TableHeader className="sticky top-0 z-10 bg-neutral-50 shadow-[0_1px_0_0_rgba(0,0,0,0.06)]">
               {table.getHeaderGroups().map((hg) => (
                 <TableRow key={hg.id}>

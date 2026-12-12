@@ -12,29 +12,16 @@ export interface DbStorageAdapter {
 
 export class IndexedDbStorage implements DbStorageAdapter {
   async load(): Promise<MockDatabase | null> {
-    try {
-      const data = await get<MockDatabase>(DB_STORAGE_KEY)
-      if (!data || data.version !== DB_SCHEMA_VERSION) return null
-      return data
-    } catch {
-      return null
-    }
+    const data = await get<MockDatabase>(DB_STORAGE_KEY)
+    return data?.version === DB_SCHEMA_VERSION ? data : null
   }
 
   async save(db: MockDatabase): Promise<void> {
-    try {
-      await set(DB_STORAGE_KEY, db)
-    } catch {
-      // Ignore storage quota or private-mode errors gracefully
-    }
+    await set(DB_STORAGE_KEY, db)
   }
 
   async clear(): Promise<void> {
-    try {
-      await del(DB_STORAGE_KEY)
-    } catch {
-      // Ignore
-    }
+    await del(DB_STORAGE_KEY)
   }
 }
 

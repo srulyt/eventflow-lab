@@ -20,7 +20,7 @@ import {
   usePortalSessions,
 } from '@/api/hooks'
 import { usePrototypeStore } from '@/prototype/store'
-import { PRIYANKA_ATTENDEE_ID } from '@/mocks/seed/dataops2027'
+import { PRIYANKA_ATTENDEE_ID } from '@/prototype/personas'
 import {
   formatDateRange,
   formatEventDateTimeFull,
@@ -37,7 +37,7 @@ export function PortalHomePage() {
   const { data: eventData, isLoading, isError, error, refetch } = useEventDetail(eventId)
   const { data: sessionsData } = usePortalSessions(eventId, PRIYANKA_ATTENDEE_ID)
   const { data: agendaData } = useMyAgenda(eventId, PRIYANKA_ATTENDEE_ID)
-  const { data: announcements } = useAnnouncements(eventId)
+  const { data: announcements } = useAnnouncements(eventId, PRIYANKA_ATTENDEE_ID)
 
   const event = eventData?.event
   const timeZone = event?.timeZone ?? 'America/Chicago'
@@ -91,10 +91,10 @@ export function PortalHomePage() {
               <Clock className="h-5 w-5 text-[#2563EB]" />
               Now and Next
             </h1>
-            <Button variant="outline" size="sm" onClick={() => setQrOpen(true)}>
+            {attendee && <Button variant="outline" size="sm" onClick={() => setQrOpen(true)}>
               <QrCode className="h-4 w-4 mr-1.5" />
               My QR code
-            </Button>
+            </Button>}
           </div>
 
           <div className="grid gap-4 md:grid-cols-2">
@@ -209,14 +209,14 @@ export function PortalHomePage() {
           </div>
 
           <div className="flex flex-wrap gap-2">
-            <Button
+            {attendee && <Button
               size="default"
               className="bg-white text-neutral-950 hover:bg-neutral-100 font-semibold min-h-[44px]"
               onClick={() => setQrOpen(true)}
             >
               <QrCode className="h-4 w-4 mr-2" />
               My QR code
-            </Button>
+            </Button>}
             <Button
               size="default"
               variant="outline"
@@ -291,7 +291,7 @@ export function PortalHomePage() {
       </div>
 
       {/* One-tap My QR Code Dialog */}
-      <Dialog open={qrOpen} onOpenChange={setQrOpen}>
+      {attendee && <Dialog open={qrOpen} onOpenChange={setQrOpen}>
         <DialogContent className="max-w-sm text-center">
           <DialogHeader>
             <DialogTitle className="text-center">Check-in QR code</DialogTitle>
@@ -302,24 +302,24 @@ export function PortalHomePage() {
           <div className="flex flex-col items-center gap-3 py-3">
             <div className="rounded-xl border border-neutral-200 bg-white p-4">
               <QRCodeSVG
-                value={`EVENTFLOW:${event.id}:${attendee?.badgeCode ?? 'DO27-1001'}`}
+                value={`EVENTFLOW:${event.id}:${attendee.badgeCode}`}
                 size={180}
               />
             </div>
             <div>
               <div className="font-semibold text-neutral-950">
-                {attendee ? `${attendee.firstName} ${attendee.lastName}` : 'Priyanka Shah'}
+                {attendee.firstName} {attendee.lastName}
               </div>
               <div className="text-xs text-neutral-600">
-                {attendee?.company ?? 'Halvorsen Freight'} · {attendee?.ticketTypeName ?? 'Full Conference Pass'}
+                {attendee.company} · {attendee.ticketTypeName}
               </div>
               <div className="mt-1 font-mono text-xs text-neutral-500">
-                Badge ID: {attendee?.badgeCode ?? 'DO27-1001'}
+                Badge ID: {attendee.badgeCode}
               </div>
             </div>
           </div>
         </DialogContent>
-      </Dialog>
+      </Dialog>}
     </div>
   )
 }

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { MapPin, MessageSquarePlus } from 'lucide-react'
 import { toast } from 'sonner'
@@ -63,8 +63,9 @@ export function FeedbackSheet() {
       toast.error('Please enter a comment')
       return
     }
-    const nextPinNumber =
-      feedbackEntries.filter((f) => f.pin && f.pin.route === location.pathname).length + 1
+    const nextPinNumber = 1 + Math.max(0, ...feedbackEntries
+      .filter((f) => f.pin?.route === location.pathname)
+      .map((f) => f.pin?.number ?? 0))
 
     addFeedback({
       reviewerName: name.trim() || 'Anonymous reviewer',
@@ -243,6 +244,10 @@ export function FeedbackPinOverlay() {
     setFeedbackOpen,
     feedbackEntries,
   } = usePrototypeStore()
+  const captureRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (pinMode) captureRef.current?.focus()
+  }, [pinMode])
 
   if (presentationMode) return null
 
@@ -272,6 +277,7 @@ export function FeedbackPinOverlay() {
       {/* Click-capture overlay when dropping a new pin */}
       {pinMode && (
         <div
+          ref={captureRef}
           role="button"
           tabIndex={0}
           aria-label="Click anywhere to place a feedback pin"
@@ -284,11 +290,17 @@ export function FeedbackPinOverlay() {
           }}
           onKeyDown={(e) => {
             if (e.key === 'Escape') setPinMode(false)
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault()
+              setPendingPin({ xPct: 50, yPct: 50, route: location.pathname })
+              setPinMode(false)
+              setFeedbackOpen(true)
+            }
           }}
           className="fixed inset-0 z-50 cursor-crosshair bg-violet-950/15 backdrop-blur-[1px] flex items-start justify-center pt-14"
         >
           <div className="rounded-full bg-violet-900 px-4 py-1.5 text-xs font-medium text-white shadow-lg">
-            Click anywhere on the screen to drop a numbered feedback pin · Press Esc to cancel
+            Click to drop a pin, press Enter to pin the center, or press Esc to cancel.
           </div>
         </div>
       )}

@@ -23,10 +23,11 @@ export async function getDb(): Promise<MockDatabase> {
         cachedDb = loaded
         return cachedDb
       }
-      cachedDb = createSeededDatabase()
-      await adapter.save(cachedDb)
-      return cachedDb
-    })()
+      const seeded = createSeededDatabase()
+      await adapter.save(seeded)
+      cachedDb = seeded
+      return seeded
+    })().finally(() => { loadingPromise = null })
   }
   return loadingPromise
 }
@@ -36,12 +37,13 @@ export async function persistDb(db: MockDatabase): Promise<void> {
   await adapter.save(db)
 }
 
-export async function resetDb(): Promise<MockDatabase> {
-  await adapter.clear()
-  cachedDb = createSeededDatabase()
+export async function resetDb(patch?: (db: MockDatabase) => void): Promise<MockDatabase> {
+  const db = createSeededDatabase()
+  patch?.(db)
+  await adapter.save(db)
+  cachedDb = db
   loadingPromise = null
-  await adapter.save(cachedDb)
-  return cachedDb
+  return db
 }
 
 export async function exportDbJson(): Promise<string> {
@@ -50,13 +52,37 @@ export async function exportDbJson(): Promise<string> {
 }
 
 export async function importDbJson(json: string): Promise<MockDatabase> {
-  const parsed = JSON.parse(json) as MockDatabase
-  if (!parsed || typeof parsed !== 'object' || !parsed.events || !parsed.sessions) {
-    throw new Error('Invalid EventFlow state file')
+  const parsed: unknown = JSON.parse(json)
+  if (!isDatabaseSnapshot(parsed)) {
+    throw new TypeError('Invalid EventFlow state file')
   }
-  parsed.version = DB_SCHEMA_VERSION
+  await adapter.save(parsed)
   cachedDb = parsed
   loadingPromise = null
-  await adapter.save(parsed)
   return parsed
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+function isDatabaseSnapshot(value: unknown): value is MockDatabase {
+  if (!isRecord(value) || value.version !== DB_SCHEMA_VERSION) return false
+  const tables = [
+    'accounts', 'events', 'rooms', 'sessions', 'ticketTypes', 'addons', 'discountCodes',
+    'registrationQuestions', 'registrations', 'waitlist', 'stars', 'interestDeltas',
+    'reservations', 'pendingChangeAlerts', 'announcements', 'devices', 'scans', 'payouts',
+    'integrations', 'apiKeys', 'webhooks', 'outbox', 'firedReminderKeys',
+  ] satisfies (Exclude<keyof MockDatabase, 'version'>)[]
+  return tables.every((key) => {
+    const table = value[key]
+    return isRecord(table) && Object.entries(table).every(([id, entry]) => {
+      if (key === 'firedReminderKeys') return typeof entry === 'boolean'
+      if (key === 'interestDeltas') {
+        return Array.isArray(entry) && entry.every((item) =>
+          isRecord(item) && typeof item.at === 'string' && (item.change === 1 || item.change === -1))
+      }
+      return isRecord(entry) && entry.id === id
+    })
+  })
 }

@@ -46,7 +46,7 @@ export function AccountHomePage() {
     <div className="mx-auto max-w-6xl space-y-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-2xl font-semibold text-neutral-950">{data.account.name}</h1>
             <Badge variant="secondary" className="capitalize">
               {data.account.plan} plan

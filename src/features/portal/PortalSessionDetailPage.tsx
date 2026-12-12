@@ -24,7 +24,7 @@ import {
   useToggleSessionReminder,
   useToggleStar,
 } from '@/api/hooks'
-import { PRIYANKA_ATTENDEE_ID } from '@/mocks/seed/dataops2027'
+import { PRIYANKA_ATTENDEE_ID } from '@/prototype/personas'
 import { formatSessionWhen } from '@/lib/time'
 import { initialsFromName } from '@/lib/format'
 import { downloadIcs } from '@/lib/ics'
@@ -257,7 +257,9 @@ export function PortalSessionDetailPage() {
                   disabled={!session.isStarred || toggleReminder.isPending}
                   checked={session.isStarred && session.reminderEnabled}
                   onCheckedChange={(enabled) => {
-                    void toggleReminder.mutateAsync({ sessionId: session.id, enabled })
+                    toggleReminder.mutate({ sessionId: session.id, enabled }, {
+                      onError: (error) => toast.error(error.message),
+                    })
                   }}
                 />
               </div>

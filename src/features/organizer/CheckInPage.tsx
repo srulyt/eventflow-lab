@@ -32,6 +32,7 @@ export function OrganizerCheckInPage() {
     pageSize: 20,
   })
   const regAction = useRegistrationAction(eventId ?? '')
+  const recent = useRegistrations(eventId, { status: 'checked_in', sort: 'checked_in', pageSize: 10 })
 
   const timeZone = eventData?.event.timeZone ?? 'America/Chicago'
   const totalRegs = overview?.totalRegistrations ?? 0
@@ -160,7 +161,7 @@ export function OrganizerCheckInPage() {
                         <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
                         Checked in
                       </Badge>
-                    ) : (
+                    ) : r.status === 'confirmed' ? (
                       <Button
                         size="xs"
                         disabled={regAction.isPending}
@@ -171,11 +172,11 @@ export function OrganizerCheckInPage() {
                       >
                         Check in
                       </Button>
-                    )}
+                    ) : <Badge variant="secondary">{r.status}</Badge>}
                     <Button
                       size="xs"
                       variant="outline"
-                      disabled={regAction.isPending}
+                      disabled={regAction.isPending || !r.checkedInAt}
                       onClick={(e) => {
                         e.stopPropagation()
                         void handlePrintBadge(r)
@@ -205,9 +206,9 @@ export function OrganizerCheckInPage() {
                 <div className="rounded-xl border-2 border-neutral-300 bg-white overflow-hidden shadow-xs">
                   <div
                     className="px-4 py-2.5 text-white text-xs font-bold tracking-wider uppercase"
-                    style={{ backgroundColor: eventData?.event.brandingAccentColor ?? '#2563EB' }}
+                    style={{ backgroundColor: 'var(--primary)' }}
                   >
-                    {eventData?.event.brandingLogoText ?? 'EVENTFLOW'}
+                    {eventData?.event.name ?? 'EventFlow'}
                   </div>
                   <div className="p-5 text-center space-y-3">
                     <div>
@@ -235,6 +236,7 @@ export function OrganizerCheckInPage() {
                 <Button
                   className="w-full"
                   size="sm"
+                  disabled={regAction.isPending || !selectedBadge.checkedInAt}
                   onClick={() => void handlePrintBadge(selectedBadge)}
                 >
                   <Printer className="h-4 w-4 mr-1.5" />
@@ -247,6 +249,20 @@ export function OrganizerCheckInPage() {
           </CardContent>
         </Card>
       </div>
+      <Card>
+        <CardHeader><CardTitle>Recent check-ins</CardTitle></CardHeader>
+        <CardContent>
+          {recent.isLoading ? <LoadingState rows={3} label="Loading recent check-ins" />
+            : recent.isError ? <ErrorState message={recent.error.message} onRetry={() => void recent.refetch()} />
+            : !recent.data?.items.length ? <p className="text-sm text-neutral-600">No attendees have checked in yet.</p>
+            : <ul className="divide-y">{recent.data.items.slice(0, 5).map((r) => (
+              <li key={r.id} className="flex flex-wrap justify-between gap-2 py-2 text-sm">
+                <Button variant="link" className="h-auto p-0" onClick={() => setPreviewAttendee(r)}>{r.firstName} {r.lastName}</Button>
+                {r.checkedInAt && <span>{formatEventDateTimeFull(r.checkedInAt, timeZone)}</span>}
+              </li>
+            ))}</ul>}
+        </CardContent>
+      </Card>
     </div>
   )
 }

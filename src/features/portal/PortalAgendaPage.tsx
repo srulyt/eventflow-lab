@@ -14,7 +14,7 @@ import {
   useToggleStar,
   useUpdateAttendeePreferences,
 } from '@/api/hooks'
-import { PRIYANKA_ATTENDEE_ID } from '@/mocks/seed/dataops2027'
+import { PRIYANKA_ATTENDEE_ID } from '@/prototype/personas'
 import {
   formatEventDayKey,
   formatEventDayLong,
@@ -90,7 +90,7 @@ export function PortalAgendaPage() {
         location: `${s.roomName} (${s.roomLevel}), ${event?.venueName ?? ''}`,
         startUtcIso: s.startTime,
         endUtcIso: s.endTime,
-        reminderMinutesBefore: s.reminderEnabled ? 15 : undefined,
+        reminderMinutesBefore: s.reminderEnabled && agenda?.attendee?.remindersEnabled ? 15 : undefined,
       })),
       `${event?.slug ?? 'my-agenda'}.ics`,
       clockIso,
@@ -134,10 +134,12 @@ export function PortalAgendaPage() {
             <Switch
               id="global-reminders"
               checked={agenda?.attendee?.remindersEnabled ?? true}
-              disabled={updatePrefs.isPending}
+              disabled={!agenda?.attendee || updatePrefs.isPending}
               onCheckedChange={(checked) => {
-                void updatePrefs.mutateAsync({ remindersEnabled: checked })
-                toast.success(checked ? 'Session reminders turned on' : 'Session reminders turned off')
+                updatePrefs.mutate({ remindersEnabled: checked }, {
+                  onSuccess: () => toast.success(checked ? 'Session reminders turned on' : 'Session reminders turned off'),
+                  onError: (error) => toast.error(error.message),
+                })
               }}
             />
           </div>
@@ -257,7 +259,9 @@ export function PortalAgendaPage() {
                             id={`rem-${s.id}`}
                             checked={s.reminderEnabled}
                             onCheckedChange={(enabled) => {
-                              void toggleReminder.mutateAsync({ sessionId: s.id, enabled })
+                              toggleReminder.mutate({ sessionId: s.id, enabled }, {
+                                onError: (error) => toast.error(error.message),
+                              })
                             }}
                           />
                           <Label
@@ -275,8 +279,10 @@ export function PortalAgendaPage() {
                           className="h-10 w-10 rounded-full"
                           aria-label="Remove from My Agenda"
                           onClick={() => {
-                            void toggleStar.mutateAsync({ sessionId: s.id, star: false })
-                            toast.success(`Removed "${s.title}" from My Agenda`)
+                            toggleStar.mutate({ sessionId: s.id, star: false }, {
+                              onSuccess: () => toast.success(`Removed "${s.title}" from My Agenda`),
+                              onError: (error) => toast.error(error.message),
+                            })
                           }}
                         >
                           <Star className="h-5 w-5 fill-[#2563EB] text-[#2563EB]" />

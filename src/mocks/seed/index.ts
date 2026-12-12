@@ -10,7 +10,7 @@ import { seedHealthTech2026 } from './healthtech2026'
 import { RIVERBEND_ACCOUNT_ID, seedRiverbend } from './riverbend'
 import { seedSummitWorksPortfolio } from './portfolio'
 
-export const DB_SCHEMA_VERSION = 1
+export const DB_SCHEMA_VERSION = 2
 
 export function createSeededDatabase(): MockDatabase {
   const db: MockDatabase = {

@@ -72,8 +72,8 @@ export function OrganizerShell() {
   return (
     <div className="min-h-screen flex flex-col bg-white">
       {/* Light gray top bar with hairline bottom border */}
-      <header className="sticky top-0 z-30 flex h-13 items-center justify-between border-b border-neutral-200 bg-neutral-100/95 px-4 backdrop-blur-sm">
-        <div className="flex items-center gap-3 min-w-0">
+      <header className="sticky top-0 z-30 flex min-h-13 flex-wrap items-center justify-between gap-1 border-b border-neutral-200 bg-neutral-100/95 px-3 py-1 backdrop-blur-sm sm:flex-nowrap sm:px-4">
+        <div className="flex items-center gap-2 min-w-0">
           <Link
             to={`/organizer/accounts/${resolvedAccountId}`}
             className="flex items-center gap-2 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] rounded"
@@ -81,17 +81,17 @@ export function OrganizerShell() {
             <EventFlowWordmark />
             <Badge
               variant="secondary"
-              className="bg-neutral-200/80 text-neutral-700 font-medium text-[11px]"
+              className="hidden bg-neutral-200/80 text-neutral-700 font-medium text-[11px] sm:inline-flex"
             >
               Organizer
             </Badge>
           </Link>
 
-          <span className="text-neutral-300">/</span>
+          <span className="hidden text-neutral-300 sm:inline">/</span>
 
           <Link
             to={`/organizer/accounts/${resolvedAccountId}`}
-            className="text-sm font-medium text-neutral-700 hover:text-neutral-950 truncate"
+            className="hidden truncate text-sm font-medium text-neutral-700 hover:text-neutral-950 sm:block"
           >
             {account?.name ?? 'Loading account…'}
           </Link>
@@ -101,8 +101,8 @@ export function OrganizerShell() {
               <span className="text-neutral-300">/</span>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="sm" className="h-8 gap-1.5 font-semibold text-neutral-900">
-                    <span className="max-w-[240px] truncate">{event.name}</span>
+                  <Button variant="ghost" size="sm" className="h-8 min-w-0 shrink gap-1.5 font-semibold text-neutral-900">
+                    <span className="max-w-36 truncate sm:max-w-[240px]">{event.name}</span>
                     <ChevronDown className="h-3.5 w-3.5 text-neutral-500" />
                   </Button>
                 </DropdownMenuTrigger>
@@ -147,7 +147,7 @@ export function OrganizerShell() {
           )}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="sm" className="gap-2 h-8">
+              <Button aria-label={`User menu: ${persona.name}`} variant="ghost" size="sm" className="gap-2 h-8">
                 <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#2563EB] text-[11px] font-semibold text-white">
                   {initialsFromName(persona.name)}
                 </span>
@@ -178,11 +178,11 @@ export function OrganizerShell() {
         </div>
       </header>
 
-      <div className="flex flex-1 min-w-0">
+      <div className="flex flex-1 min-w-0 flex-col md:flex-row">
         {/* Left sidebar nav when inside an event */}
         {eventId && (
-          <aside className="w-56 shrink-0 border-r border-neutral-200 bg-neutral-50/70 py-3">
-            <nav aria-label="Event navigation" className="space-y-0.5 px-2">
+          <aside className="shrink-0 border-b border-neutral-200 bg-neutral-50/70 py-2 md:w-56 md:border-r md:border-b-0 md:py-3">
+            <nav aria-label="Event navigation" className="flex gap-1 overflow-x-auto px-2 md:block md:space-y-0.5">
               {NAV_ITEMS.map((item) => {
                 // Reservations only appears with the add-on
                 if (item.requiresReservationsAddon && account && !account.hasReservationsAddon) {
@@ -202,7 +202,8 @@ export function OrganizerShell() {
                       <TooltipTrigger asChild>
                         <div
                           aria-disabled="true"
-                          className="flex cursor-not-allowed items-center gap-2.5 rounded-md px-3 py-2 text-sm text-neutral-400 select-none"
+                          tabIndex={0}
+                          className="flex shrink-0 cursor-not-allowed items-center gap-2.5 rounded-md px-3 py-2 text-sm text-neutral-500 select-none"
                         >
                           <Icon className="h-4 w-4 shrink-0" />
                           <span>{item.label}</span>
@@ -219,7 +220,7 @@ export function OrganizerShell() {
                     to={`/organizer/${eventId}/${item.to}`}
                     className={({ isActive }) =>
                       cn(
-                        'flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium transition-colors border-l-2',
+                        'flex shrink-0 items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium transition-colors border-l-2',
                         isActive
                           ? 'border-[#2563EB] bg-blue-50 text-[#1D4ED8]'
                           : 'border-transparent text-neutral-700 hover:bg-neutral-100 hover:text-neutral-950',
@@ -235,8 +236,8 @@ export function OrganizerShell() {
           </aside>
         )}
 
-        <main className="flex-1 min-w-0 bg-white px-6 py-6">
-          <Outlet />
+        <main className="flex-1 min-w-0 bg-white px-4 py-5 sm:px-6 sm:py-6">
+          <Outlet key={eventId ?? resolvedAccountId} />
         </main>
       </div>
     </div>

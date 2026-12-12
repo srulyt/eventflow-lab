@@ -1,4 +1,4 @@
-import { Faker, en } from '@faker-js/faker'
+import { faker } from '@faker-js/faker/locale/en'
 import { addMinutesUtc, localToUtcIso } from '@/lib/time'
 import { SUMMITWORKS_ACCOUNT_ID } from './dataops2027'
 import type {
@@ -101,7 +101,6 @@ export function ensureLazyCatalogGenerated(db: MockDatabase, eventId: string): b
     return false
   }
 
-  const faker = new Faker({ locale: [en] })
   faker.seed(event.seed)
 
   const roomCapacities = [320, 220, 160, 120, 100, 90, 80]
@@ -155,7 +154,7 @@ export function ensureLazyCatalogGenerated(db: MockDatabase, eventId: string): b
         const target = faker.number.int({ min: 18, max: Math.min(room.capacity + 25, 160) })
 
         const session: SessionRecord = {
-          id: `${event.id.toUpperCase().slice(4, 10)}-S${String(seq).padStart(3, '0')}`,
+          id: `${event.id}-S${String(seq).padStart(3, '0')}`,
           eventId: event.id,
           title,
           abstract: `Practitioners from ${company} share field-tested approaches, architecture trade-offs, and metrics for ${title.toLowerCase()}.`,
@@ -198,8 +197,7 @@ export function ensureLazyCatalogGenerated(db: MockDatabase, eventId: string): b
   }
   db.ticketTypes[ticket.id] = ticket
 
-  // Seed deterministic registrations (capped at 120 records for crisp browser memory while matching summary count)
-  const regCount = Math.min(event.summaryRegistrationCount ?? 60, 120)
+  const regCount = event.summaryRegistrationCount ?? 60
   for (let i = 1; i <= regCount; i++) {
     const firstName = faker.person.firstName()
     const lastName = faker.person.lastName()

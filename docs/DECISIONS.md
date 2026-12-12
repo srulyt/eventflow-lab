@@ -2,6 +2,8 @@
 
 This file records assumptions and design decisions made autonomously while building the EventFlow clickable prototype.
 
+The package is named `eventflow-prototype`; the existing `eventflow-lab` checkout, Git history, and remote are kept intact.
+
 ## 1. Repository & Base Path Configuration
 - **Decision:** Configure Vite `base` dynamically via `process.env.VITE_BASE_PATH || '/'` (defaulting to `/` in dev and `/<repo-name>/` in GitHub Pages deploy workflow).
 - **Rationale:** Ensures local dev, local sub-path preview verification, and GitHub Pages sub-path hosting all work seamlessly without hardcoded paths. MSW worker URL and scope are derived from `import.meta.env.BASE_URL`, and React Router uses `HashRouter` so client routes never require server rewrites.
@@ -21,15 +23,15 @@ This file records assumptions and design decisions made autonomously while build
   - Each seeded session stores a deterministic `finalInterestTarget` (computed during seed with the required distribution: ~75 average, ~15% over capacity mostly in AI & ML in Production / Data Engineering 80–150 seat rooms, ~20% under 40% mostly in ballrooms).
   - Organizers see Interest evaluated at the most recent 15-minute floor bucket of the demo clock (`as_of = floorTo15Min(now)`), with the subtitle showing `"Interest updated X min ago"`.
   - Before the event's `catalogPublishedAt` (or while catalog status is `draft`), baseline seeded Interest is `0`.
-  - Between `catalogPublishedAt` and session `startTime`, baseline seeded Interest follows a monotonically non-decreasing concave ramp (`progress^0.55`, yielding ~60% of final target two weeks before DataOps when 2 weeks of the 4-week window have elapsed).
-  - Explicit interactive star/unstar actions taken by attendees in the prototype are stored as deltas on top of the seeded baseline (clamped `>= 0`), so starring a session in the Attendee Portal immediately affects the attendee's agenda and reflects in Organizer Interest once the 15-minute tick (or immediate refresh when appropriate — we apply interactive deltas at `now` if `as_of` includes them, or include interactive stars created at `<= now` in the 15-min bucket while keeping baseline strictly monotonic). Specifically: to satisfy "never decreasing" when advancing time and to make interactive demos responsive, baseline seeded stars ramp strictly monotonically with `floorTo15Min(now)`, and interactive stars added in the prototype at time `<= now` are included in the current count.
-- **Rationale:** Keeps Interest 100% deterministic, zero before publish, monotonic as time moves forward, and immediately verifiable in demos and tests.
+  - DataOps and Riverbend count per-attendee stars. DataOps seeded stars follow `progress^0.73`, yielding about 60% of the final target two weeks out. Other portfolio events use lightweight simulated aggregates with time-stamped interactive deltas.
+  - Star and unstar actions update My Agenda immediately. Organizer Interest reflects them at the next 15-minute tick. The baseline seed rises monotonically without edits; an attendee unstar can lower the count.
+- **Rationale:** Keeps Interest deterministic and makes message reach traceable to fictional attendees in the two main walkthroughs, without showing organizers any Interest history.
 
 ## 5. Change-Alert Batching & Coalescing
 - **Decision:**
   - When an organizer edits a session's `startTime`, `endTime`, or `roomId`, the mock backend records a pending change event in the DB (`pendingChangeAlerts`) for that session with `queuedAt = now`, recording the original values (if first change in the current hour window) and the latest values.
   - Editing `title`, `abstract`, `speakers`, `track`, `tags`, `format`, `level`, `roomCapacity`, or `reservationRequired` does **not** queue a change alert.
-  - Pending alerts are flushed into the `Outbox` (both `email` and `web_push` channels, counting starred attendees and push-opted-in starred attendees) whenever `now` reaches or passes the next top-of-the-hour boundary (`Math.ceil` to `:00` after `queuedAt`).
+  - Pending alerts are flushed into the `Outbox` once the demo clock reaches the first `:00` strictly after the first change. Email goes to active starred attendees and web push only to starred attendees who opted in.
   - Multiple time/room edits to the same session before that `:00` boundary coalesce into a single alert entry containing the latest time and room.
   - Organizers never see change-alert status or delivery history in the product UI; only the Prototype Outbox displays them.
 
@@ -37,7 +39,7 @@ This file records assumptions and design decisions made autonomously while build
 - **Decision:**
   - A completed session's attendance is available from `GET /api/v2/sessions/{session_id}/attendance` and shown in the Session Attendance report **only if** at least one `02:00 UTC` processing boundary has passed after the session's `endTime` (`now >= next0200UtcAfter(session.endTime)`).
   - Unprocessed scans captured via the Staff App are stored in `sessionScans`; when `now` crosses `02:00 UTC` after a session ends, duplicate scans (same `sessionId` + `attendeeId`) are deduplicated and merged with the deterministic seeded attendance for that session.
-  - Utilization percentage is `Math.round((scannedAttendance / roomCapacity) * 1000) / 10` (or integer percentage where whole, never capped at 100%).
+  - Utilization is rounded to a whole percent and never capped. Imported scan batches become reportable at the first `02:00 UTC` run after upload and session end.
 
 ## 7. DataOps 2027 Session Details Fixture
 - **Decision:** Create `src/mocks/fixtures/dataops-summit-2027-details.ts` as a static TypeScript module containing hand-crafted/pre-generated 2–3 sentence abstracts, 1–2 invented speakers (or 3 panelists + 1 moderator for panels) matching each session's `speaker_company`, and 2–4 topic/level tags for all 96 sessions (`DO27-001` through `DO27-096`). No text is generated at runtime for DataOps 2027.
@@ -50,5 +52,12 @@ This file records assumptions and design decisions made autonomously while build
   - Payouts report includes historical payouts spanning before and after 1 Oct 2026 so the fee-column change (combined fees before 1 Oct 2026; separate Stripe fees & EventFlow fees from 1 Oct 2026 onward) is immediately visible in SummitWorks and Riverbend accounts.
 
 ## 9. Styling & Component Architecture
-- **Decision:** Use Tailwind CSS v4 with shadcn/ui (`new-york` style, `Inter Variable` self-hosted font via `@fontsource-variable/inter`), brand blue `#2563EB` for product primary actions/links/active nav/filled stars, and violet (`#7C3AED`) exclusively for prototype chrome (`src/prototype/`).
+- **Decision:** Use Tailwind CSS v4 with shadcn/ui (Radix Nova, self-hosted Inter Variable), brand blue `#2563EB` for product primary actions/links/active nav/filled stars, and violet exclusively for prototype chrome (`src/prototype/`).
 - **Rationale:** Creates an unmistakable visual boundary between the authentic December 2026 EventFlow product and PM prototype tooling.
+
+## 10. Simulation Boundaries
+
+- QR capture accepts a demo badge ID or pasted QR value. The camera button picks a fictional registered attendee; no camera, print driver, or notification permission is requested. Device-offline queue state survives reload via the mock database.
+- Checkout sells one ticket per run; `TEAM5` is visible as a configured group discount and cannot be redeemed in that checkout. Wi-Fi, badge printing, payment, and external integrations are simulations.
+- Compare panes share a clock state at launch but use separate, freshly seeded data. Feedback is retained when resetting product data. Export/import is a versioned product-data snapshot, not a capture of the browser's local feedback and settings.
+- The March Business Before Hours event is a representative occurrence of the monthly breakfast. No recurring-event scheduling UI was added.

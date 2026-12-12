@@ -1,4 +1,4 @@
-import { Faker, en } from '@faker-js/faker'
+import { faker } from '@faker-js/faker/locale/en'
 import { addMinutesUtc, localToUtcIso } from '@/lib/time'
 import { SUMMITWORKS_ACCOUNT_ID } from './dataops2027'
 import type {
@@ -66,7 +66,6 @@ const HEALTHTECH_TOPICS = [
 ]
 
 export function seedHealthTech2026(db: MockDatabase): void {
-  const faker = new Faker({ locale: [en] })
   faker.seed(20261013)
 
   const timeZone = 'America/Chicago'
@@ -118,7 +117,7 @@ export function seedHealthTech2026(db: MockDatabase): void {
         const date = isHero || isHeroCounterpart ? '2026-10-14' : days[dIdx]
         const startClock = isHero || isHeroCounterpart ? '10:00' : slots[sIdx]
         const startTime = localToUtcIso(date, startClock, timeZone)
-        const format: SessionFormat = isHero
+        const format: SessionFormat = isHero || isHeroCounterpart
           ? 'Talk'
           : faker.helpers.arrayElement(['Talk', 'Talk', 'Workshop', 'Panel'])
         const durationMin = format === 'Workshop' ? 65 : 50
@@ -154,7 +153,13 @@ export function seedHealthTech2026(db: MockDatabase): void {
           finalInterestTarget = 198
           seededScannedAttendance = 166 // 166%
         } else {
-          room = rooms[(seq + k) % rooms.length]
+          if (dIdx === 1 && sIdx === 1) {
+            room = rooms[k]
+          } else if (dIdx === 0 && sIdx === 2) {
+            room = rooms.filter((candidate) => candidate.id !== rooms[6].id)[k]
+          } else {
+            room = rooms[(sIdx + dIdx + k) % rooms.length]
+          }
           track = HEALTHTECH_TRACKS[(seq - 1) % HEALTHTECH_TRACKS.length]
           const baseTopic = HEALTHTECH_TOPICS[(seq - 1) % HEALTHTECH_TOPICS.length]
           title =
@@ -167,11 +172,11 @@ export function seedHealthTech2026(db: MockDatabase): void {
           ]
 
           // Maintain ~15% over capacity (16 sessions) and ~20% under 40% (21 sessions)
-          if (seq % 7 === 0 && room.capacity <= 180) {
+          if (seq % 7 === 0) {
             const mult = faker.number.float({ min: 1.05, max: 1.45 })
             seededScannedAttendance = Math.round(room.capacity * mult)
             finalInterestTarget = Math.round(seededScannedAttendance * faker.number.float({ min: 1.1, max: 1.25 }))
-          } else if (seq % 5 === 0 || room.capacity >= 350) {
+          } else if (seq % 5 === 0 || seq === 3 || seq === 9) {
             const mult = faker.number.float({ min: 0.22, max: 0.38 })
             seededScannedAttendance = Math.round(room.capacity * mult)
             finalInterestTarget = Math.round(seededScannedAttendance * faker.number.float({ min: 1.08, max: 1.22 }))

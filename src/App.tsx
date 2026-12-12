@@ -21,7 +21,7 @@ export function AppContent() {
       <FeedbackSheet />
       <FeedbackPinOverlay />
       <PushToastListener />
-      <Toaster position="bottom-right" richColors />
+      <Toaster position="bottom-right" richColors closeButton />
     </>
   )
 }

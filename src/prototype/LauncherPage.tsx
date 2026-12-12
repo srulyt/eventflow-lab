@@ -32,11 +32,15 @@ export function LauncherPage() {
   }
 
   const handleLaunchScenario = async (id: ScenarioId) => {
-    await applyScenario(id)
-    void qc.invalidateQueries()
-    const def = SCENARIOS[id]
-    toast.success(`Scenario loaded: ${def.name}`)
-    navigate(def.route)
+    try {
+      await applyScenario(id)
+      void qc.invalidateQueries()
+      const def = SCENARIOS[id]
+      toast.success(`Scenario loaded: ${def.name}`)
+      navigate(def.route)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not load scenario')
+    }
   }
 
   return (
@@ -90,7 +94,7 @@ export function LauncherPage() {
       <div className="mx-auto max-w-6xl space-y-10 px-6 pt-8">
         {/* Personas */}
         <section className="space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-lg font-semibold text-neutral-900">Start as a persona</h2>
               <p className="text-sm text-neutral-600">

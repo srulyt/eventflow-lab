@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { persist } from 'zustand/middleware'
+import { createJSONStorage, persist } from 'zustand/middleware'
 import {
   DEFAULT_CLOCK_ISO,
   advanceDemoClockMinutes,
@@ -13,9 +13,10 @@ import {
 } from './flags'
 import { PERSONAS, type PersonaId } from './personas'
 import { SCENARIOS, type ScenarioId } from '@/mocks/scenarios'
-import { persistDb, resetDb } from '@/mocks/db'
+import { resetPrototypeData } from '@/api/prototype'
 import { resetNetworkConfig, setNetworkConfig } from '@/mocks/network'
 import { DATAOPS_EVENT_ID, SUMMITWORKS_ACCOUNT_ID } from '@/mocks/seed/dataops2027'
+import { isCompareFrame } from './url-state'
 
 export type FeedbackType = 'reaction' | 'idea' | 'question' | 'bug'
 export type HelpfulnessAnswer = 'yes' | 'no' | 'not_sure' | ''
@@ -188,12 +189,8 @@ export const usePrototypeStore = create<PrototypeState>()(
 
       applyScenario: async (scenarioId) => {
         const scenario = SCENARIOS[scenarioId]
-        const db = await resetDb()
+        await resetPrototypeData(scenarioId)
         setDemoNowIso(scenario.clockIso)
-        if (scenario.patchDb) {
-          scenario.patchDb(db)
-          await persistDb(db)
-        }
 
         const net: NetworkPrefs = scenario.network
           ? {
@@ -229,7 +226,7 @@ export const usePrototypeStore = create<PrototypeState>()(
       },
 
       resetAll: async () => {
-        await resetDb()
+        await resetPrototypeData()
         setDemoNowIso(DEFAULT_CLOCK_ISO)
         resetNetworkConfig()
         set({
@@ -247,7 +244,7 @@ export const usePrototypeStore = create<PrototypeState>()(
 
       addFeedback: (entry) => {
         const state = get()
-        const id = `fb-${state.feedbackEntries.length + 1}-${Math.abs(new Date(state.clockIso).getTime() % 100000)}`
+        const id = crypto.randomUUID()
         const newEntry: FeedbackEntry = {
           ...entry,
           id,
@@ -281,6 +278,15 @@ export const usePrototypeStore = create<PrototypeState>()(
     }),
     {
       name: 'eventflow-prototype-store-v1',
+      storage: createJSONStorage(() => {
+        if (!isCompareFrame()) return localStorage
+        const entries = new Map<string, string>()
+        return {
+          getItem: (key) => entries.get(key) ?? null,
+          setItem: (key, value) => { entries.set(key, value) },
+          removeItem: (key) => { entries.delete(key) },
+        }
+      }),
       partialize: (state) => ({
         personaId: state.personaId,
         accountId: state.accountId,
@@ -288,6 +294,7 @@ export const usePrototypeStore = create<PrototypeState>()(
         clockIso: state.clockIso,
         scenarioId: state.scenarioId,
         flags: state.flags,
+        presentationMode: state.presentationMode,
         network: state.network,
         feedbackEntries: state.feedbackEntries,
         reviewerName: state.reviewerName,

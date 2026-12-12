@@ -135,7 +135,7 @@ export function OrganizerSettingsPage() {
           <CardHeader className="pb-3">
             <CardTitle className="text-base">Attendee Portal branding</CardTitle>
             <CardDescription className="text-xs">
-              Used in the Attendee Portal event hero banner and printed badges.
+              Used in the Attendee Portal event hero banner.
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-4 sm:grid-cols-2">

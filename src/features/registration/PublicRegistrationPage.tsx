@@ -1,6 +1,9 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { QRCodeSVG } from 'qrcode.react'
+import { useForm } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { z } from 'zod'
 import {
   ArrowLeft,
   ArrowRight,
@@ -21,44 +24,57 @@ import { Badge } from '@/components/ui/badge'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Separator } from '@/components/ui/separator'
 import { EventFlowWordmark } from '@/components/shared/EventFlowWordmark'
-import { ErrorState, LoadingState } from '@/components/shared/StateViews'
+import { EmptyState, ErrorState, LoadingState } from '@/components/shared/StateViews'
 import {
+  useCheckout,
+  useCheckoutQuote,
   useCreateRegistration,
   useEventDetail,
   useJoinWaitlist,
-  useRegistrations,
+  type CheckoutQuote,
 } from '@/api/hooks'
 import type { RegistrationRecord } from '@/api/types'
 import { formatCurrency } from '@/lib/format'
 import { formatDateRange, localToUtcIso } from '@/lib/time'
 import { downloadIcs } from '@/lib/ics'
 import { usePrototypeStore } from '@/prototype/store'
+import { DEMO_EMAIL_PATTERN, demoEmail, demoPhone } from '@/lib/demo-contact'
 
-type Step = 'tickets' | 'details' | 'payment' | 'confirmation'
+type Step = 'info' | 'tickets' | 'details' | 'discount' | 'payment' | 'confirmation'
+const STEPS: [Step, string][] = [
+  ['info', 'Event info'], ['tickets', 'Tickets'], ['details', 'Attendee details'],
+  ['discount', 'Discount'], ['payment', 'Payment'], ['confirmation', 'Confirmation'],
+]
+const attendeeDetails = z.object({
+  firstName: z.string().trim().min(1), lastName: z.string().trim().min(1),
+  email: demoEmail, phone: demoPhone.or(z.literal('')),
+  company: z.string().trim().min(1), jobTitle: z.string().trim().min(1),
+})
 
 export function PublicRegistrationPage() {
   const { eventId } = useParams<{ eventId: string }>()
+  return <RegistrationFlow key={eventId} eventId={eventId} />
+}
+
+function RegistrationFlow({ eventId }: { eventId?: string }) {
   const { clockIso } = usePrototypeStore()
 
   const { data: eventData, isLoading, isError, error, refetch } = useEventDetail(eventId)
-  const { data: regData } = useRegistrations(eventData?.event.id, { pageSize: 10 })
+  const checkout = useCheckout(eventData?.event.id)
+  const quoteRequest = useCheckoutQuote(eventData?.event.id ?? '')
   const createReg = useCreateRegistration(eventData?.event.id ?? '')
   const joinWaitlist = useJoinWaitlist(eventData?.event.id ?? '')
 
-  const [step, setStep] = useState<Step>('tickets')
+  const [step, setStep] = useState<Step>('info')
   const [selectedTicketId, setSelectedTicketId] = useState<string>('')
   const [selectedAddons, setSelectedAddons] = useState<string[]>([])
-  const [firstName, setFirstName] = useState('')
-  const [lastName, setLastName] = useState('')
-  const [email, setEmail] = useState('')
-  const [phone, setPhone] = useState('555-0188')
-  const [company, setCompany] = useState('')
-  const [jobTitle, setJobTitle] = useState('')
-  const [dietary, setDietary] = useState('')
+  const { register, handleSubmit, formState: { errors }, getValues } = useForm<z.infer<typeof attendeeDetails>>({
+    resolver: zodResolver(attendeeDetails),
+    defaultValues: { firstName: '', lastName: '', email: '', phone: '555-0188', company: '', jobTitle: '' },
+  })
+  const [answers, setAnswers] = useState<Record<string, string>>({})
   const [discountInput, setDiscountInput] = useState('')
-  const [appliedDiscount, setAppliedDiscount] = useState<{ code: string; percentOff: number } | null>(
-    null,
-  )
+  const [quote, setQuote] = useState<CheckoutQuote | null>(null)
   const [confirmedReg, setConfirmedReg] = useState<RegistrationRecord | null>(null)
 
   // Waitlist form for sold-out tickets
@@ -81,46 +97,24 @@ export function PublicRegistrationPage() {
   }
 
   const { event } = eventData
-  const ticketTypes = regData?.ticketTypes ?? []
-  const addons = regData?.addons ?? []
-  const discountCodes = regData?.discountCodes ?? []
-  const questions = regData?.questions ?? []
+  const ticketTypes = checkout.data?.ticketTypes ?? []
+  const addons = checkout.data?.addons ?? []
+  const questions = (checkout.data?.questions ?? []).filter((question) =>
+    !question.showIfAnyAddonIds || question.showIfAnyAddonIds.some((id) => selectedAddons.includes(id)))
 
   const selectedTicket = ticketTypes.find((t) => t.id === selectedTicketId)
 
-  // Conditional question: Dietary requirements appears if attendee picks ANY meal add-on
-  const dietaryQuestion = questions.find((q) => q.showIfAnyAddonIds && q.showIfAnyAddonIds.length > 0)
-  const showDietaryQuestion = Boolean(
-    dietaryQuestion?.showIfAnyAddonIds?.some((id) => selectedAddons.includes(id)),
-  )
-
-  const baseTicketCents = selectedTicket?.priceCents ?? 0
-  const discountedTicketCents = appliedDiscount
-    ? Math.round(baseTicketCents * (1 - appliedDiscount.percentOff / 100))
-    : baseTicketCents
-  const addonsCents = selectedAddons.reduce(
-    (sum, aid) => sum + (addons.find((a) => a.id === aid)?.priceCents ?? 0),
-    0,
-  )
-  const totalCents = discountedTicketCents + addonsCents
-
-  const handleApplyDiscount = () => {
-    const clean = discountInput.trim().toUpperCase()
-    const match = discountCodes.find((d) => d.code.toUpperCase() === clean)
-    if (!match) {
-      toast.error('Discount code not found')
-      return
+  const handleQuote = async (goToPayment: boolean) => {
+    if (!selectedTicket) return
+    try {
+      setQuote(await quoteRequest.mutateAsync({
+        ticketTypeId: selectedTicket.id, addonIds: selectedAddons, discountCode: discountInput,
+      }))
+      if (goToPayment) setStep('payment')
+    } catch (error) {
+      setQuote(null)
+      toast.error(error instanceof Error ? error.message : 'Could not calculate the total')
     }
-    if (selectedTicket && !match.appliesToTicketTypeIds.includes(selectedTicket.id)) {
-      toast.error(`Code ${match.code} does not apply to ${selectedTicket.name}`)
-      return
-    }
-    if (match.usedCount >= match.usageLimit) {
-      toast.error(`Code ${match.code} has reached its usage limit`)
-      return
-    }
-    setAppliedDiscount({ code: match.code, percentOff: match.percentOff })
-    toast.success(`Applied ${match.code} (${match.percentOff}% off)`)
   }
 
   const handlePayAndComplete = async (e: React.FormEvent) => {
@@ -128,16 +122,12 @@ export function PublicRegistrationPage() {
     if (!selectedTicket) return
     try {
       const reg = await createReg.mutateAsync({
-        firstName,
-        lastName,
-        email,
-        phone,
-        company,
-        jobTitle,
+        ...getValues(),
         ticketTypeId: selectedTicket.id,
         addonIds: selectedAddons,
-        dietaryRequirements: showDietaryQuestion ? dietary : undefined,
-        discountCode: appliedDiscount?.code,
+        dietaryRequirements: answers[questions.find((question) => question.label.startsWith('Dietary requirements'))?.id ?? ''],
+        discountCode: quote?.discount?.code,
+        answers,
       })
       setConfirmedReg(reg)
       setStep('confirmation')
@@ -194,16 +184,8 @@ export function PublicRegistrationPage() {
       </header>
 
       {/* Event Info Hero */}
-      <div
-        className="text-white"
-        style={{
-          background: `linear-gradient(135deg, ${event.brandingAccentColor} 0%, #0F172A 100%)`,
-        }}
-      >
+      <div className="bg-slate-900 text-white">
         <div className="mx-auto max-w-3xl px-4 py-7 space-y-2">
-          <div className="text-[11px] font-bold tracking-widest uppercase text-white/80">
-            {event.brandingLogoText}
-          </div>
           <h1 className="text-2xl sm:text-3xl font-bold">{event.name}</h1>
           <div className="flex flex-wrap gap-4 text-sm text-white/90">
             <span className="inline-flex items-center gap-1.5">
@@ -220,15 +202,23 @@ export function PublicRegistrationPage() {
 
       <main className="mx-auto max-w-3xl px-4 pt-6 space-y-6">
         {/* Stepper */}
-        <div className="flex items-center gap-2 text-xs font-medium text-neutral-500">
-          <span className={step === 'tickets' ? 'text-[#2563EB] font-semibold' : ''}>1. Tickets</span>
-          <span>→</span>
-          <span className={step === 'details' ? 'text-[#2563EB] font-semibold' : ''}>2. Attendee details</span>
-          <span>→</span>
-          <span className={step === 'payment' ? 'text-[#2563EB] font-semibold' : ''}>3. Payment (Test mode)</span>
-          <span>→</span>
-          <span className={step === 'confirmation' ? 'text-emerald-700 font-semibold' : ''}>4. Confirmation</span>
-        </div>
+        <ol aria-label="Registration steps" className="flex flex-wrap items-center gap-2 text-xs font-medium text-neutral-500">
+          {STEPS.map(([id, label], i) => (
+            <li key={id} aria-current={step === id ? 'step' : undefined} className={step === id ? 'font-semibold text-primary' : ''}>
+              {i + 1}. {label}
+            </li>
+          ))}
+        </ol>
+
+        {step === 'info' && (
+          <Card>
+            <CardHeader>
+              <CardTitle>Register for {event.name}</CardTitle>
+              <CardDescription>Choose a ticket and complete a simulated checkout. Use fictional details only.</CardDescription>
+            </CardHeader>
+            <CardContent><Button onClick={() => setStep('tickets')}>View tickets</Button></CardContent>
+          </Card>
+        )}
 
         {/* STEP 1: TICKETS */}
         {step === 'tickets' && (
@@ -238,9 +228,14 @@ export function PublicRegistrationPage() {
                 <CardTitle className="text-lg">Select your ticket</CardTitle>
               </CardHeader>
               <CardContent className="space-y-3">
+                {checkout.isLoading && <LoadingState rows={3} label="Loading available tickets" />}
+                {checkout.isError && <ErrorState message={checkout.error.message} onRetry={() => void checkout.refetch()} />}
+                {checkout.isSuccess && !ticketTypes.length && (
+                  <EmptyState title="No tickets available" description="The organizer hasn’t opened registration for this event." />
+                )}
                 {ticketTypes.map((t) => {
                   const soldOut = t.sold >= t.quantity
-                  const salesEnded = new Date(clockIso).getTime() > new Date(t.salesEnd).getTime()
+                  const salesEnded = clockIso >= t.salesEnd
                   const isSelected = selectedTicketId === t.id
 
                   return (
@@ -287,8 +282,10 @@ export function PublicRegistrationPage() {
                             <Button
                               size="sm"
                               variant={isSelected ? 'default' : 'outline'}
+                              aria-label={`Select ${t.name}`}
+                              aria-pressed={isSelected}
                               disabled={salesEnded}
-                              onClick={() => setSelectedTicketId(t.id)}
+                              onClick={() => { setSelectedTicketId(t.id); setQuote(null) }}
                             >
                               {isSelected ? 'Selected' : 'Select'}
                             </Button>
@@ -365,6 +362,7 @@ export function PublicRegistrationPage() {
                       <Input
                         required
                         type="email"
+                        pattern={DEMO_EMAIL_PATTERN}
                         placeholder="name@company.example.com"
                         value={wlEmail}
                         onChange={(e) => setWlEmail(e.target.value)}
@@ -398,10 +396,7 @@ export function PublicRegistrationPage() {
             </CardHeader>
             <CardContent>
               <form
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  setStep('payment')
-                }}
+                onSubmit={handleSubmit(() => setStep('discount'))}
                 className="space-y-4"
               >
                 <div className="grid gap-3 sm:grid-cols-2">
@@ -410,8 +405,7 @@ export function PublicRegistrationPage() {
                     <Input
                       id="reg-first"
                       required
-                      value={firstName}
-                      onChange={(e) => setFirstName(e.target.value)}
+                      {...register('firstName')}
                       placeholder="Jordan"
                     />
                   </div>
@@ -420,8 +414,7 @@ export function PublicRegistrationPage() {
                     <Input
                       id="reg-last"
                       required
-                      value={lastName}
-                      onChange={(e) => setLastName(e.target.value)}
+                      {...register('lastName')}
                       placeholder="Rivera"
                     />
                   </div>
@@ -431,27 +424,28 @@ export function PublicRegistrationPage() {
                       id="reg-email"
                       type="email"
                       required
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
+                      {...register('email')}
+                      aria-invalid={!!errors.email}
                       placeholder="jordan.rivera@example.com"
                     />
+                    {errors.email && <p className="text-sm text-destructive" role="alert">{errors.email.message}</p>}
                   </div>
                   <div className="space-y-1.5">
                     <Label htmlFor="reg-phone">Phone</Label>
                     <Input
                       id="reg-phone"
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
+                      {...register('phone')}
+                      aria-invalid={!!errors.phone}
                       placeholder="555-0188"
                     />
+                    {errors.phone && <p className="text-sm text-destructive" role="alert">{errors.phone.message}</p>}
                   </div>
                   <div className="space-y-1.5">
                     <Label htmlFor="reg-company">Company</Label>
                     <Input
                       id="reg-company"
                       required
-                      value={company}
-                      onChange={(e) => setCompany(e.target.value)}
+                      {...register('company')}
                       placeholder="Northwind Freight"
                     />
                   </div>
@@ -460,54 +454,29 @@ export function PublicRegistrationPage() {
                     <Input
                       id="reg-title"
                       required
-                      value={jobTitle}
-                      onChange={(e) => setJobTitle(e.target.value)}
+                      {...register('jobTitle')}
                       placeholder="Analytics Lead"
                     />
                   </div>
                 </div>
 
-                {/* Conditional question ("show if any" meal add-on selected) */}
-                {showDietaryQuestion && dietaryQuestion && (
-                  <div className="rounded-lg border border-blue-200 bg-blue-50/50 p-3.5 space-y-1.5">
-                    <Label htmlFor="reg-dietary" className="text-sm font-semibold">
-                      {dietaryQuestion.label}
-                    </Label>
-                    <p className="text-xs text-neutral-600">
-                      Shown because you selected a meal add-on.
-                    </p>
-                    <Input
-                      id="reg-dietary"
-                      value={dietary}
-                      onChange={(e) => setDietary(e.target.value)}
-                      placeholder="Vegetarian, gluten-free, allergies, etc."
-                    />
+                {questions.map((question) => (
+                  <div key={question.id} className="space-y-1.5">
+                    <Label htmlFor={question.id}>{question.label}</Label>
+                    {question.showIfAnyAddonIds && <p className="text-xs text-neutral-600">Shown because you selected a meal add-on.</p>}
+                    {question.type === 'select' ? (
+                      <select id={question.id} required={question.required} value={answers[question.id] ?? ''}
+                        className="w-full rounded-md border bg-white px-3 py-2 text-sm"
+                        onChange={(e) => setAnswers({ ...answers, [question.id]: e.target.value })}>
+                        <option value="">Choose an option</option>
+                        {question.options?.map((option) => <option key={option}>{option}</option>)}
+                      </select>
+                    ) : (
+                      <Input id={question.id} required={question.required} value={answers[question.id] ?? ''}
+                        onChange={(e) => setAnswers({ ...answers, [question.id]: e.target.value })} />
+                    )}
                   </div>
-                )}
-
-                <Separator />
-
-                {/* Discount code */}
-                <div className="space-y-2">
-                  <Label htmlFor="reg-discount">Discount code (optional)</Label>
-                  <div className="flex gap-2">
-                    <Input
-                      id="reg-discount"
-                      value={discountInput}
-                      onChange={(e) => setDiscountInput(e.target.value)}
-                      placeholder="e.g. SWALUMNI15"
-                      className="max-w-xs font-mono uppercase"
-                    />
-                    <Button type="button" variant="outline" onClick={handleApplyDiscount}>
-                      Apply
-                    </Button>
-                  </div>
-                  {appliedDiscount && (
-                    <div className="text-xs text-emerald-700 font-medium">
-                      Applied {appliedDiscount.code} ({appliedDiscount.percentOff}% off)
-                    </div>
-                  )}
-                </div>
+                ))}
 
                 <div className="flex items-center justify-between pt-2">
                   <Button type="button" variant="outline" onClick={() => setStep('tickets')}>
@@ -515,7 +484,7 @@ export function PublicRegistrationPage() {
                     Back
                   </Button>
                   <Button type="submit">
-                    Continue to payment ({formatCurrency(totalCents)})
+                    Continue to discount
                     <ArrowRight className="h-4 w-4 ml-1.5" />
                   </Button>
                 </div>
@@ -524,8 +493,29 @@ export function PublicRegistrationPage() {
           </Card>
         )}
 
+        {step === 'discount' && selectedTicket && (
+          <Card>
+            <CardHeader><CardTitle>Discount code</CardTitle><CardDescription>Enter a code or continue without one.</CardDescription></CardHeader>
+            <CardContent>
+              <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); void handleQuote(true) }}>
+                <Label htmlFor="reg-discount">Discount code (optional)</Label>
+                <div className="flex gap-2">
+                  <Input id="reg-discount" value={discountInput} placeholder="e.g. SWALUMNI15"
+                    onChange={(e) => { setDiscountInput(e.target.value); setQuote(null) }} />
+                  <Button type="button" variant="outline" disabled={quoteRequest.isPending || !discountInput.trim()} onClick={() => void handleQuote(false)}>Apply</Button>
+                </div>
+                {quote?.discount && <p role="status">Applied {quote.discount.code} ({quote.discount.percentOff}% off)</p>}
+                <div className="flex justify-between gap-2">
+                  <Button type="button" variant="outline" onClick={() => setStep('details')}>Back</Button>
+                  <Button type="submit" disabled={quoteRequest.isPending}>Continue to payment</Button>
+                </div>
+              </form>
+            </CardContent>
+          </Card>
+        )}
+
         {/* STEP 3: TEST MODE PAYMENT */}
-        {step === 'payment' && selectedTicket && (
+        {step === 'payment' && selectedTicket && quote && (
           <Card>
             <CardHeader className="pb-3">
               <div className="flex items-center justify-between">
@@ -551,7 +541,7 @@ export function PublicRegistrationPage() {
                 <div className="rounded-lg border border-neutral-200 bg-neutral-50 p-4 space-y-1.5 text-sm">
                   <div className="flex justify-between">
                     <span>{selectedTicket.name}</span>
-                    <span className="tabular-nums">{formatCurrency(discountedTicketCents)}</span>
+                    <span className="tabular-nums">{formatCurrency(quote.ticketCents)}</span>
                   </div>
                   {selectedAddons.map((aid) => {
                     const ad = addons.find((a) => a.id === aid)
@@ -566,7 +556,7 @@ export function PublicRegistrationPage() {
                   <Separator className="my-2" />
                   <div className="flex justify-between font-bold text-base">
                     <span>Total</span>
-                    <span className="tabular-nums">{formatCurrency(totalCents)}</span>
+                    <span className="tabular-nums">{formatCurrency(quote.totalCents)}</span>
                   </div>
                 </div>
 
@@ -586,12 +576,12 @@ export function PublicRegistrationPage() {
                 </div>
 
                 <div className="flex items-center justify-between pt-2">
-                  <Button type="button" variant="outline" onClick={() => setStep('details')}>
+                  <Button type="button" variant="outline" onClick={() => setStep('discount')}>
                     <ArrowLeft className="h-4 w-4 mr-1.5" />
                     Back
                   </Button>
                   <Button type="submit" disabled={createReg.isPending}>
-                    Pay {formatCurrency(totalCents)} (Test mode)
+                    Pay {formatCurrency(quote.totalCents)} (Test mode)
                   </Button>
                 </div>
               </form>
@@ -627,9 +617,6 @@ export function PublicRegistrationPage() {
                 <Button variant="outline" onClick={handleDownloadEventIcs}>
                   <CalendarPlus className="h-4 w-4 mr-1.5" />
                   Add to calendar (.ics)
-                </Button>
-                <Button asChild>
-                  <Link to={`/portal/${event.id}`}>Open Attendee Portal</Link>
                 </Button>
               </div>
             </CardContent>

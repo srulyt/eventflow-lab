@@ -11,6 +11,21 @@ export default defineConfig({
       '@': path.resolve(__dirname, './src'),
     },
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('/node_modules/@faker-js/faker/')) return 'fixture-generator'
+          if (id.includes('/src/mocks/fixtures/')) return 'agenda-fixtures'
+          if (id.includes('/node_modules/recharts/') || id.includes('/node_modules/victory-vendor/')) return 'charts'
+          if (id.includes('/node_modules/msw/') || id.includes('/node_modules/@mswjs/')) return 'mock-worker'
+          if (/\/node_modules\/(?:react|react-dom|scheduler)\//.test(id)) return 'react'
+          if (/\/node_modules\/(?:radix-ui|@radix-ui|@floating-ui)\//.test(id)) return 'ui-primitives'
+        },
+        onlyExplicitManualChunks: true,
+      },
+    },
+  },
   test: {
     environment: 'jsdom',
     globals: true,

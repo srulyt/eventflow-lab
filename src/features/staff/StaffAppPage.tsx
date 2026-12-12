@@ -25,30 +25,22 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { EventFlowWordmark } from '@/components/shared/EventFlowWordmark'
+import { ErrorState, LoadingState } from '@/components/shared/StateViews'
 import {
   useOrganizerSessions,
   useRegistrationAction,
   useRegistrations,
   useStaffSignIn,
+  useSyncStaffScans,
   useUploadStaffScans,
 } from '@/api/hooks'
 import type { EventRecord, StaffDeviceRecord } from '@/api/types'
 import { usePrototypeStore } from '@/prototype/store'
-import { formatEventTimeRange } from '@/lib/time'
-
-interface QueuedScan {
-  id: string
-  sessionId: string
-  badgeCode: string
-  attendeeId?: string
-  attendeeName: string
-  scannedAt: string
-  duplicate: boolean
-}
+import { formatEventDateTimeFull, formatEventTimeRange } from '@/lib/time'
 
 function playScanConfirmationTone(): void {
   try {
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
+    const AudioCtx = window.AudioContext
     if (!AudioCtx) return
     const ctx = new AudioCtx()
     const osc = ctx.createOscillator()
@@ -61,6 +53,7 @@ function playScanConfirmationTone(): void {
     gain.connect(ctx.destination)
     osc.start()
     osc.stop(ctx.currentTime + 0.15)
+    osc.onended = () => { void ctx.close() }
   } catch {
     // Ignore audio context errors in headless/test environments
   }
@@ -75,20 +68,25 @@ export function StaffAppPage() {
   const [selectedSessionId, setSelectedSessionId] = useState('')
   const [manualBadgeInput, setManualBadgeInput] = useState('')
   const [checkInQuery, setCheckInQuery] = useState('')
-  const [queuedScans, setQueuedScans] = useState<QueuedScan[]>([])
   const [uploadedCount, setUploadedCount] = useState(0)
-  const [scanCounter, setScanCounter] = useState(0)
 
   const staffSignIn = useStaffSignIn()
-  const { data: sessions } = useOrganizerSessions(signedInEvent?.id)
-  const { data: regs } = useRegistrations(signedInEvent?.id, { pageSize: 100 })
+  const sessionsQuery = useOrganizerSessions(signedInEvent?.id)
+  const regsQuery = useRegistrations(signedInEvent?.id, {
+    pageSize: 10, q: checkInQuery.trim().split(':').at(-1),
+  })
   const regAction = useRegistrationAction(signedInEvent?.id ?? '')
   const uploadScans = useUploadStaffScans(signedInEvent?.id)
+  const syncScans = useSyncStaffScans(signedInEvent?.id)
+  const queuedCount = signedInDevice?.unsentScans ?? 0
 
   const roomSessions = useMemo(() => {
-    if (!sessions || !signedInDevice) return []
-    return sessions.filter((s) => s.roomId === signedInDevice.assignedRoomId)
-  }, [sessions, signedInDevice])
+    if (!sessionsQuery.data || !signedInDevice) return []
+    const room = sessionsQuery.data.filter((s) => s.roomId === signedInDevice.assignedRoomId)
+    const current = room.filter((s) => s.startTime <= clockIso && clockIso < s.endTime)
+    const next = room.find((s) => clockIso < s.startTime)
+    return next ? [...current, next] : current
+  }, [sessionsQuery.data, signedInDevice, clockIso])
 
   const activeSession =
     roomSessions.find((s) => s.id === selectedSessionId) ?? roomSessions[0] ?? null
@@ -105,98 +103,47 @@ export function StaffAppPage() {
     }
   }
 
-  const recordSessionScan = async (badgeCode: string, attendeeId?: string, attendeeName = 'Registered Attendee') => {
+  const recordSessionScan = async (badgeCode: string) => {
     if (!activeSession || !signedInDevice || !signedInEvent) return
-    playScanConfirmationTone()
-    const isDuplicate = queuedScans.some(
-      (q) => q.sessionId === activeSession.id && q.badgeCode.toUpperCase() === badgeCode.toUpperCase(),
-    )
-    const entry: QueuedScan = {
-      id: `local-scan-${scanCounter + 1}`,
-      sessionId: activeSession.id,
-      badgeCode,
-      attendeeId,
-      attendeeName,
-      scannedAt: clockIso,
-      duplicate: isDuplicate,
+    try {
+      const result = await uploadScans.mutateAsync({
+        device_id: signedInDevice.id,
+        event_id: signedInEvent.id,
+        session_id: activeSession.id,
+        offline: offlineMode,
+        scans: [{ badge_code: badgeCode, scanned_at: clockIso }],
+      })
+      setSignedInDevice({ ...signedInDevice, unsentScans: result.queued, lastSyncAt: offlineMode ? signedInDevice.lastSyncAt : clockIso })
+      setUploadedCount((c) => c + result.uploaded)
+      playScanConfirmationTone()
+      toast.success(`${offlineMode ? 'Queued offline' : 'Scanned'}: ${result.badgeCodes.join(', ')}`)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not record the scan')
     }
-    setScanCounter((c) => c + 1)
-
-    if (offlineMode) {
-      setQueuedScans((prev) => [entry, ...prev])
-      toast.info(`Queued offline: ${badgeCode}${isDuplicate ? ' (duplicate accepted on device)' : ''}`)
-    } else {
-      try {
-        await uploadScans.mutateAsync({
-          device_id: signedInDevice.id,
-          event_id: signedInEvent.id,
-          session_id: activeSession.id,
-          scans: [{ badge_code: badgeCode, attendee_id: attendeeId, scanned_at: clockIso }],
-        })
-        setUploadedCount((c) => c + 1)
-        toast.success(
-          `Scanned ${badgeCode}${isDuplicate ? ' (duplicate accepted; deduplicated overnight)' : ''}`,
-        )
-      } catch {
-        setQueuedScans((prev) => [entry, ...prev])
-        toast.warning('Upload failed — scan queued locally on device')
-      }
-    }
-  }
-
-  const handleSimulatedCameraScan = () => {
-    const items = regs?.items ?? []
-    if (items.length === 0) return
-    const pick = items[scanCounter % items.length]
-    void recordSessionScan(pick.badgeCode, pick.id, `${pick.firstName} ${pick.lastName}`)
   }
 
   const handleSyncQueue = async () => {
-    if (!signedInDevice || !signedInEvent || queuedScans.length === 0) return
-    if (offlineMode) {
-      toast.error('Turn off Offline mode to upload queued scans')
-      return
-    }
-    // Group by sessionId and upload in batches
-    const bySession = new Map<string, QueuedScan[]>()
-    for (const q of queuedScans) {
-      const list = bySession.get(q.sessionId) ?? []
-      list.push(q)
-      bySession.set(q.sessionId, list)
-    }
+    if (!signedInDevice || !queuedCount) return
     try {
-      let total = 0
-      for (const [sid, list] of bySession.entries()) {
-        await uploadScans.mutateAsync({
-          device_id: signedInDevice.id,
-          event_id: signedInEvent.id,
-          session_id: sid,
-          scans: list.map((s) => ({
-            badge_code: s.badgeCode,
-            attendee_id: s.attendeeId,
-            scanned_at: s.scannedAt,
-          })),
-        })
-        total += list.length
-      }
-      setUploadedCount((c) => c + total)
-      setQueuedScans([])
-      toast.success(`Uploaded ${total} queued scans in batch`)
+      const result = await syncScans.mutateAsync(signedInDevice.id)
+      setUploadedCount((c) => c + result.uploaded)
+      setSignedInDevice({ ...signedInDevice, unsentScans: 0, lastSyncAt: result.synced_at })
+      toast.success(`Uploaded ${result.uploaded} queued scans in batch`)
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Batch upload failed')
     }
   }
 
-  const filteredCheckInRegs = useMemo(() => {
-    const list = regs?.items ?? []
-    if (!checkInQuery.trim()) return list.slice(0, 6)
-    const q = checkInQuery.trim().toLowerCase()
-    return list
-      .filter((r) =>
-        `${r.firstName} ${r.lastName} ${r.badgeCode} ${r.company}`.toLowerCase().includes(q),
-      )
-      .slice(0, 8)
-  }, [regs, checkInQuery])
+  const filteredCheckInRegs = regsQuery.data?.items ?? []
+  const handleCheckIn = async (registrationId: string, print = false) => {
+    try {
+      const reg = await regAction.mutateAsync({ registrationId, action: print ? 'print_badge' : 'checkin' })
+      if (!print) playScanConfirmationTone()
+      toast.success(`${print ? 'Printed badge for' : 'Checked in'} ${reg.firstName} ${reg.lastName}`)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Check-in failed')
+    }
+  }
 
   return (
     <div className="min-h-screen bg-neutral-100 py-6 px-4 flex flex-col items-center">
@@ -272,16 +219,19 @@ export function StaffAppPage() {
                   </div>
                 </div>
                 <Badge
-                  variant={queuedScans.length > 0 ? 'default' : 'secondary'}
+                  variant={queuedCount > 0 ? 'default' : 'secondary'}
                   className={
-                    queuedScans.length > 0
+                    queuedCount > 0
                       ? 'bg-amber-600 text-white hover:bg-amber-600 text-[10px]'
                       : 'text-[10px]'
                   }
                 >
-                  {queuedScans.length} unsent
+                  {queuedCount} unsent
                 </Badge>
               </div>
+              <p className="text-xs text-neutral-600">
+                Last sync: {formatEventDateTimeFull(signedInDevice.lastSyncAt, signedInEvent.timeZone)}
+              </p>
 
               {/* Offline toggle */}
               <div className="flex items-center justify-between rounded-md border border-neutral-200 bg-white px-2.5 py-1.5">
@@ -290,25 +240,27 @@ export function StaffAppPage() {
                 </Label>
                 <Switch
                   id="staff-offline"
+                  disabled={uploadScans.isPending || syncScans.isPending}
                   checked={offlineMode}
                   onCheckedChange={(nextOffline) => {
                     setOfflineMode(nextOffline)
-                    if (!nextOffline && queuedScans.length > 0) {
+                    if (!nextOffline && queuedCount > 0) {
                       void handleSyncQueue()
                     }
                   }}
                 />
               </div>
 
-              {queuedScans.length > 0 && !offlineMode && (
+              {queuedCount > 0 && !offlineMode && (
                 <Button
                   size="xs"
                   variant="outline"
                   className="w-full"
+                  disabled={syncScans.isPending}
                   onClick={() => void handleSyncQueue()}
                 >
                   <RefreshCw className="h-3.5 w-3.5 mr-1.5" />
-                  Upload {queuedScans.length} queued scans now
+                  Upload {queuedCount} queued scans now
                 </Button>
               )}
             </div>
@@ -327,6 +279,9 @@ export function StaffAppPage() {
               </TabsList>
 
               <TabsContent value="scan" className="flex-1 p-4 space-y-4">
+                {sessionsQuery.isLoading && <LoadingState rows={1} label="Loading room sessions" />}
+                {sessionsQuery.isError && <ErrorState message={sessionsQuery.error.message} onRetry={() => void sessionsQuery.refetch()} />}
+                {sessionsQuery.isSuccess && !activeSession && <p className="text-sm">No current or upcoming sessions in this room.</p>}
                 <div className="space-y-1.5">
                   <Label className="text-xs">
                     Session in {signedInDevice.assignedRoomName}
@@ -353,8 +308,8 @@ export function StaffAppPage() {
                 <Button
                   size="lg"
                   className="w-full h-14 text-base font-semibold"
-                  disabled={!activeSession}
-                  onClick={handleSimulatedCameraScan}
+                  disabled={!activeSession || uploadScans.isPending || syncScans.isPending}
+                  onClick={() => void recordSessionScan('')}
                 >
                   <Camera className="h-5 w-5 mr-2" />
                   Scan badge
@@ -376,7 +331,7 @@ export function StaffAppPage() {
                     placeholder="Or type badge ID (e.g. DO27-1001)"
                     className="font-mono text-xs"
                   />
-                  <Button type="submit" size="sm" variant="outline">
+                  <Button type="submit" size="sm" variant="outline" disabled={!activeSession || !manualBadgeInput.trim() || uploadScans.isPending || syncScans.isPending}>
                     Add
                   </Button>
                 </form>
@@ -384,7 +339,7 @@ export function StaffAppPage() {
                 <div className="rounded-lg border border-neutral-200 bg-neutral-50 p-3 text-xs text-neutral-600 space-y-1">
                   <div>
                     Uploaded this shift: <strong className="text-neutral-900">{uploadedCount}</strong> ·
-                    Queued on device: <strong className="text-neutral-900">{queuedScans.length}</strong>
+                    Queued on device: <strong className="text-neutral-900">{queuedCount}</strong>
                   </div>
                   <p className="text-[11px] text-neutral-500">
                     Duplicate scans are accepted on the device and removed during processing.
@@ -403,6 +358,9 @@ export function StaffAppPage() {
                   placeholder="Scan QR or search attendee..."
                   className="text-xs"
                 />
+                {regsQuery.isLoading && <LoadingState rows={2} label="Finding attendees" />}
+                {regsQuery.isError && <ErrorState message={regsQuery.error.message} onRetry={() => void regsQuery.refetch()} />}
+                {regsQuery.isSuccess && !filteredCheckInRegs.length && <p className="text-sm">No matching registrations.</p>}
                 <div className="space-y-2 max-h-[360px] overflow-y-auto">
                   {filteredCheckInRegs.map((r) => (
                     <div
@@ -430,11 +388,8 @@ export function StaffAppPage() {
                           size="xs"
                           variant={r.status === 'checked_in' ? 'outline' : 'default'}
                           className="flex-1 text-xs"
-                          onClick={async () => {
-                            await regAction.mutateAsync({ registrationId: r.id, action: 'checkin' })
-                            playScanConfirmationTone()
-                            toast.success(`Checked in ${r.firstName} ${r.lastName}`)
-                          }}
+                          disabled={regAction.isPending || r.status !== 'confirmed'}
+                          onClick={() => void handleCheckIn(r.id)}
                         >
                           Check in
                         </Button>
@@ -442,13 +397,8 @@ export function StaffAppPage() {
                           size="xs"
                           variant="outline"
                           className="flex-1 text-xs"
-                          onClick={async () => {
-                            await regAction.mutateAsync({
-                              registrationId: r.id,
-                              action: 'print_badge',
-                            })
-                            toast.success(`Printed badge for ${r.firstName} ${r.lastName}`)
-                          }}
+                          disabled={regAction.isPending || r.status !== 'checked_in'}
+                          onClick={() => void handleCheckIn(r.id, true)}
                         >
                           <Printer className="h-3 w-3 mr-1" />
                           Print badge

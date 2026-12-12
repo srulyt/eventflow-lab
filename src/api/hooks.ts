@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiFetch } from './client'
 import type {
   AccountRecord,
@@ -231,6 +231,7 @@ export function usePortalSessions(
     queryKey: ['portal-sessions', eventId, attendeeId, filters],
     queryFn: () => apiFetch<PortalSessionsResponse>(`/events/${eventId}/sessions${qs}`),
     enabled: Boolean(eventId),
+    placeholderData: keepPreviousData,
   })
 }
 
@@ -360,7 +361,7 @@ export function useCancelReservation(eventId: string, attendeeId: string) {
 // ---- REGISTRATIONS & WAITLIST ----
 export function useRegistrations(
   eventId: string | undefined,
-  params: { q?: string; ticketTypeId?: string; status?: string; page?: number; pageSize?: number; all?: boolean } = {},
+  params: { q?: string; ticketTypeId?: string; status?: string; page?: number; pageSize?: number; all?: boolean; sort?: 'checked_in' } = {},
 ) {
   const qs = buildQuery({
     q: params.q,
@@ -369,11 +370,19 @@ export function useRegistrations(
     page: params.page ?? 1,
     pageSize: params.pageSize ?? 25,
     all: params.all ? '1' : undefined,
+    sort: params.sort,
   })
   return useQuery({
     queryKey: ['registrations', eventId, params],
     queryFn: () => apiFetch<RegistrationsResponseDto>(`/events/${eventId}/registrations${qs}`),
     enabled: Boolean(eventId),
+  })
+}
+
+export function useExportRegistrations(eventId: string | undefined) {
+  return useMutation({
+    mutationFn: ({ q, ticketTypeId, status }: { q?: string; ticketTypeId?: string; status?: string }) =>
+      apiFetch<RegistrationsResponseDto>(`/events/${eventId}/registrations${buildQuery({ q, ticketTypeId, status, all: 1 })}`),
   })
 }
 
@@ -391,6 +400,7 @@ export function useCreateRegistration(eventId: string) {
       addonIds?: string[]
       dietaryRequirements?: string
       discountCode?: string
+      answers?: Record<string, string>
     }) =>
       apiFetch<RegistrationRecord>(`/events/${eventId}/registrations`, {
         method: 'POST',
@@ -398,9 +408,31 @@ export function useCreateRegistration(eventId: string) {
       }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['registrations', eventId] })
+      void qc.invalidateQueries({ queryKey: ['checkout', eventId] })
       void qc.invalidateQueries({ queryKey: ['overview', eventId] })
       void qc.invalidateQueries({ queryKey: ['outbox'] })
     },
+  })
+}
+
+export function useCheckout(eventId: string | undefined) {
+  return useQuery({
+    queryKey: ['checkout', eventId],
+    queryFn: () => apiFetch<Pick<RegistrationsResponseDto, 'ticketTypes' | 'addons' | 'questions'>>(`/events/${eventId}/checkout`),
+    enabled: Boolean(eventId),
+  })
+}
+
+export interface CheckoutQuote {
+  ticketCents: number
+  totalCents: number
+  discount: { code: string; percentOff: number } | null
+}
+
+export function useCheckoutQuote(eventId: string) {
+  return useMutation({
+    mutationFn: (payload: { ticketTypeId: string; addonIds: string[]; discountCode?: string }) =>
+      apiFetch<CheckoutQuote>(`/events/${eventId}/checkout/quote`, { method: 'POST', body: JSON.stringify(payload) }),
   })
 }
 
@@ -453,10 +485,10 @@ export function useOfferWaitlistTicket(eventId: string) {
 }
 
 // ---- ANNOUNCEMENTS ----
-export function useAnnouncements(eventId: string | undefined) {
+export function useAnnouncements(eventId: string | undefined, attendeeId?: string) {
   return useQuery({
-    queryKey: ['announcements', eventId],
-    queryFn: () => apiFetch<AnnouncementRecord[]>(`/events/${eventId}/announcements`),
+    queryKey: ['announcements', eventId, attendeeId],
+    queryFn: () => apiFetch<AnnouncementRecord[]>(`/events/${eventId}/announcements${buildQuery({ attendee: attendeeId })}`),
     enabled: Boolean(eventId),
   })
 }
@@ -522,9 +554,10 @@ export function useUploadStaffScans(eventId: string | undefined) {
       device_id: string
       event_id: string
       session_id: string
+      offline?: boolean
       scans: { badge_code: string; attendee_id?: string; scanned_at: string }[]
     }) =>
-      apiFetch<{ uploaded: number; synced_at: string }>('/staff/scans', {
+      apiFetch<{ uploaded: number; queued: number; badgeCodes: string[] }>('/staff/scans', {
         method: 'POST',
         body: JSON.stringify(payload),
       }),
@@ -533,6 +566,18 @@ export function useUploadStaffScans(eventId: string | undefined) {
         void qc.invalidateQueries({ queryKey: ['devices', eventId] })
         void qc.invalidateQueries({ queryKey: ['attendance-report', eventId] })
       }
+    },
+  })
+}
+
+export function useSyncStaffScans(eventId: string | undefined) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (deviceId: string) =>
+      apiFetch<{ uploaded: number; synced_at: string }>(`/staff/devices/${deviceId}/sync`, { method: 'POST' }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['devices', eventId] })
+      void qc.invalidateQueries({ queryKey: ['attendance-report', eventId] })
     },
   })
 }
@@ -645,9 +690,10 @@ export function useToggleWebhook(accountId: string) {
 }
 
 // ---- PROTOTYPE OUTBOX ----
-export function useOutbox() {
+export function useOutbox(enabled = true) {
   return useQuery({
     queryKey: ['outbox'],
+    enabled,
     queryFn: () =>
       apiFetch<{
         messages: OutboxMessageRecord[]

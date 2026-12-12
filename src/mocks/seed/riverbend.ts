@@ -1,4 +1,4 @@
-import { Faker, en } from '@faker-js/faker'
+import { faker } from '@faker-js/faker/locale/en'
 import { addMinutesUtc, localToUtcIso } from '@/lib/time'
 import type {
   AccountRecord,
@@ -37,7 +37,6 @@ const LOCAL_BUSINESSES = [
 ]
 
 export function seedRiverbend(db: MockDatabase): void {
-  const faker = new Faker({ locale: [en] })
   faker.seed(20270422)
 
   const timeZone = 'America/Chicago'

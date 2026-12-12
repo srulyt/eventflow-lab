@@ -1,5 +1,7 @@
 export type PersonaId = 'organizer-enterprise' | 'attendee' | 'staff' | 'organizer-small'
 
+export const PRIYANKA_ATTENDEE_ID = 'reg-priyanka-shah'
+
 export interface PersonaDefinition {
   id: PersonaId
   shortLabel: string
@@ -40,7 +42,7 @@ export const PERSONAS: Record<PersonaId, PersonaDefinition> = {
     accountId: 'acct-summitworks',
     defaultEventId: 'evt-dataops-2027',
     defaultRoute: '/portal/evt-dataops-2027',
-    attendeeId: 'reg-priyanka-shah',
+    attendeeId: PRIYANKA_ATTENDEE_ID,
     description:
       'Registered for DataOps Summit 2027 with 12 starred sessions, reminders on, and web push enabled.',
   },

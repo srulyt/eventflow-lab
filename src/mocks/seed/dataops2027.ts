@@ -1,8 +1,10 @@
-import { Faker, en } from '@faker-js/faker'
+import { faker } from '@faker-js/faker/locale/en'
+import type { Faker } from '@faker-js/faker'
 import Papa from 'papaparse'
 import draftAgendaCsv from '@/mocks/fixtures/dataops-summit-2027-draft-agenda.csv?raw'
 import { DATAOPS_2027_SESSION_DETAILS } from '@/mocks/fixtures/dataops-summit-2027-details'
-import { addMinutesUtc, localToUtcIso } from '@/lib/time'
+import { addMinutesUtc, floorTo15MinUtc, localToUtcIso } from '@/lib/time'
+import { PRIYANKA_ATTENDEE_ID } from '@/prototype/personas'
 import type {
   AnnouncementRecord,
   DiscountCodeRecord,
@@ -24,7 +26,7 @@ import type {
 
 export const DATAOPS_EVENT_ID = 'evt-dataops-2027'
 export const SUMMITWORKS_ACCOUNT_ID = 'acct-summitworks'
-export const PRIYANKA_ATTENDEE_ID = 'reg-priyanka-shah'
+export { PRIYANKA_ATTENDEE_ID } from '@/prototype/personas'
 
 export const PRIYANKA_STARRED_SESSION_IDS = [
   'DO27-001',
@@ -118,6 +120,8 @@ function computeFinalInterestTarget(
   row: CsvRow,
   capacity: number,
   faker: Faker,
+  hotSessions: Set<string>,
+  quietSessions: Set<string>,
 ): { finalInterest: number; scanned: number } {
   // Explicitly ensure hero session DO27-051 ("AI cost control", Room 10B, 80 seats) is clearly over capacity
   if (row.session_id === 'DO27-051') {
@@ -133,39 +137,28 @@ function computeFinalInterestTarget(
     return { finalInterest: 114, scanned: 104 }
   }
 
-  const isHotTrack =
-    row.track === 'AI & ML in Production' || row.track === 'Data Engineering'
-  const isSmallMidRoom = capacity >= 80 && capacity <= 150
-  const isBallroom = capacity >= 350
-
   let finalInterest: number
-
-  if (isHotTrack && isSmallMidRoom && faker.number.float({ min: 0, max: 1 }) < 0.48) {
-    // Over-capacity tail (~15% overall)
-    const mult = faker.number.float({ min: 1.08, max: 1.52 })
+  const isHot = hotSessions.has(row.session_id)
+  const isQuiet = quietSessions.has(row.session_id)
+  if (isHot) {
+    const mult = faker.number.float({ min: 1.12, max: 1.32 })
     finalInterest = Math.round(capacity * mult)
-  } else if (isBallroom) {
-    // Most 300+ rooms end below 40-50% of capacity
-    const mult = faker.number.float({ min: 0.2, max: 0.44 })
+  } else if (isQuiet) {
+    const mult = faker.number.float({ min: 0.12, max: 0.29 })
     finalInterest = Math.round(capacity * mult)
   } else {
-    const base = faker.number.int({ min: 38, max: Math.min(capacity - 8, 98) })
-    finalInterest = Math.max(22, base)
+    const minimum = Math.max(35, Math.ceil(capacity * 0.4))
+    finalInterest = faker.number.int({ min: minimum, max: Math.min(capacity - 3, minimum + 17) })
   }
 
-  // Scanned attendance follows finalInterest with deterministic noise (~0.82 to 1.04)
-  const noise = faker.number.float({ min: 0.82, max: 1.03 })
-  let scanned = Math.max(14, Math.round(finalInterest * noise))
-  // Keep most 300+ rooms less than half full
-  if (isBallroom && scanned >= capacity * 0.5) {
-    scanned = Math.round(capacity * faker.number.float({ min: 0.24, max: 0.46 }))
-  }
+  const noise = faker.number.float({ min: 0.92, max: 1.05 })
+  const expected = Math.round(finalInterest * noise)
+  const scanned = isHot || isQuiet ? expected : Math.max(Math.ceil(capacity * 0.4), Math.min(capacity, expected))
 
   return { finalInterest, scanned }
 }
 
 export function seedDataOps2027(db: MockDatabase): void {
-  const faker = new Faker({ locale: [en] })
   faker.seed(20270316)
 
   const timeZone = 'America/Chicago'
@@ -213,31 +206,41 @@ export function seedDataOps2027(db: MockDatabase): void {
     header: true,
     skipEmptyLines: true,
   })
+  if (parsed.errors.length || parsed.data.length !== 96) throw new Error('Invalid DataOps draft agenda fixture.')
+  const fixedHot = new Set(['DO27-003', 'DO27-007', 'DO27-051', 'DO27-067'])
+  const hotCandidates = parsed.data.filter((row) =>
+    !fixedHot.has(row.session_id) && Number(row.room_capacity) <= 150 &&
+    (row.track === 'AI & ML in Production' || row.track === 'Data Engineering'))
+  const hotSessions = new Set([...fixedHot, ...faker.helpers.arrayElements(hotCandidates, 10).map((row) => row.session_id)])
+  const ballrooms = parsed.data.filter((row) => row.room.startsWith('Ballroom'))
+  const quietSessions = new Set([
+    ...ballrooms,
+    ...faker.helpers.arrayElements(parsed.data.filter((row) => row.room === 'Room 18A'), 19 - ballrooms.length),
+  ].map((row) => row.session_id))
 
   for (const row of parsed.data) {
     const room = roomByName.get(row.room)
-    const capacity = Number(row.room_capacity) || room?.capacity || 100
+    const capacity = Number(row.room_capacity)
     const durationMin = row.format === 'Workshop' ? 65 : 50
     const startTime = localToUtcIso(row.date, row.start_time, timeZone)
     const endTime = addMinutesUtc(startTime, durationMin)
     const detail = DATAOPS_2027_SESSION_DETAILS[row.session_id]
-    const { finalInterest, scanned } = computeFinalInterestTarget(row, capacity, faker)
+    if (!room || !capacity || !detail) throw new Error(`Missing DataOps fixture details for ${row.session_id}.`)
+    const { finalInterest, scanned } = computeFinalInterestTarget(row, capacity, faker, hotSessions, quietSessions)
 
     const session: SessionRecord = {
       id: row.session_id,
       eventId: event.id,
       title: row.title,
-      abstract: detail?.abstract ?? `${row.title} presented by ${row.speaker_company}.`,
-      speakers: detail?.speakers ?? [
-        { name: 'Alex Morgan', role: 'Lead Engineer', company: row.speaker_company },
-      ],
+      abstract: detail.abstract,
+      speakers: detail.speakers,
       track: row.track,
-      tags: detail?.tags ?? [row.level.toLowerCase()],
+      tags: detail.tags,
       format: row.format as SessionFormat,
       level: row.level as SessionLevel,
-      roomId: room?.id ?? 'room-do27-12',
+      roomId: room.id,
       roomName: row.room,
-      roomLevel: room?.level ?? 'L1',
+      roomLevel: room.level,
       roomCapacity: capacity,
       startTime,
       endTime,
@@ -499,6 +502,26 @@ export function seedDataOps2027(db: MockDatabase): void {
       }
       db.registrations[id] = reg
       seq++
+    }
+  }
+
+  const agendaUsers = Object.values(db.registrations)
+    .filter((reg) => reg.eventId === event.id && reg.id !== PRIYANKA_ATTENDEE_ID && reg.status === 'confirmed')
+    .sort((a, b) => a.registeredAt.localeCompare(b.registeredAt))
+    .slice(0, 613)
+  const publishAt = Date.parse(catalogPublishedAt)
+  for (const [index, session] of Object.values(db.sessions).entries()) {
+    const eligibleCount = session.finalInterestTarget - Number(PRIYANKA_STARRED_SESSION_IDS.some((id) => id === session.id))
+    const duration = Date.parse(floorTo15MinUtc(session.startTime)) - publishAt
+    for (let i = 0; i < eligibleCount; i++) {
+      const attendee = agendaUsers[(index * 53 + i) % agendaUsers.length]
+      const rampTime = new Date(publishAt + duration * Math.pow((i + 1) / eligibleCount, 1 / 0.73)).toISOString()
+      const id = `star-${attendee.id}-${session.id}`
+      db.stars[id] = {
+        id, eventId: event.id, sessionId: session.id, attendeeId: attendee.id,
+        createdAt: rampTime < attendee.registeredAt ? attendee.registeredAt : rampTime,
+        reminderEnabled: false,
+      }
     }
   }
 

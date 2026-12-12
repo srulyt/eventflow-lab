@@ -110,7 +110,7 @@ export function PrototypeBar() {
           asChild
           className="h-6 text-violet-100 hover:bg-violet-800 hover:text-white"
         >
-          <Link to="/prototype/outbox">
+          <Link to="/prototype/outbox" aria-label="Outbox">
             <Mail className="h-3 w-3" />
             <span className="hidden md:inline">Outbox</span>
           </Link>
@@ -122,7 +122,7 @@ export function PrototypeBar() {
           asChild
           className="h-6 text-violet-100 hover:bg-violet-800 hover:text-white"
         >
-          <Link to="/prototype/ideas">
+          <Link to="/prototype/ideas" aria-label="Ideas">
             <FlaskConical className="h-3 w-3" />
             <span className="hidden md:inline">Ideas</span>
           </Link>
@@ -143,6 +143,7 @@ export function PrototypeBar() {
           size="xs"
           className="h-6 text-violet-100 hover:bg-violet-800 hover:text-white"
           onClick={handleCopyLink}
+          aria-label="Copy link"
         >
           <Link2 className="h-3 w-3" />
           <span className="hidden sm:inline">Copy link</span>

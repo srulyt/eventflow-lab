@@ -12,6 +12,10 @@ export interface ParsedUrlState {
   present?: boolean
 }
 
+export function isCompareFrame(): boolean {
+  return typeof window !== 'undefined' && window.parent !== window && new URLSearchParams(window.location.search).get('compare') === '1'
+}
+
 function parseClockParam(raw: string | null): string | undefined {
   if (!raw) return undefined
   // Support ISO with Z/offset OR local YYYY-MM-DDTHH:mm (interpreted in America/Chicago)
@@ -35,7 +39,7 @@ export function readUrlPrototypeParams(): ParsedUrlState {
   const out: ParsedUrlState = {}
 
   const p = combined.get('persona')
-  if (p && p in PERSONAS) out.persona = p as PersonaId
+  if (p && Object.hasOwn(PERSONAS, p)) out.persona = p as PersonaId
 
   const ev = combined.get('event')
   if (ev) out.event = ev
@@ -44,7 +48,7 @@ export function readUrlPrototypeParams(): ParsedUrlState {
   if (clk) out.clock = clk
 
   const sc = combined.get('scenario')
-  if (sc && sc in SCENARIOS) out.scenario = sc as ScenarioId
+  if (sc && Object.hasOwn(SCENARIOS, sc)) out.scenario = sc as ScenarioId
 
   const fl = combined.get('flags')
   if (fl !== null) {
@@ -53,6 +57,7 @@ export function readUrlPrototypeParams(): ParsedUrlState {
 
   const pres = combined.get('present')
   if (pres === '1' || pres === 'true') out.present = true
+  if (pres === '0' || pres === 'false') out.present = false
 
   return out
 }
@@ -73,14 +78,9 @@ export function buildShareableUrl(options: {
   url.searchParams.set('clock', options.clockIso)
   url.searchParams.set('scenario', options.scenarioId)
   const flagsStr = serializeFlagsParam(options.flags)
-  if (flagsStr) {
-    url.searchParams.set('flags', flagsStr)
-  }
-  if (options.presentationMode) {
-    url.searchParams.set('present', '1')
-  }
+  url.searchParams.set('flags', flagsStr)
+  url.searchParams.set('present', options.presentationMode ? '1' : '0')
   const route = options.hashRoute ?? (window.location.hash || '#/')
-  const cleanHash = route.split('?')[0]
-  url.hash = cleanHash.startsWith('#') ? cleanHash : `#${cleanHash}`
+  url.hash = route.startsWith('#') ? route : `#${route}`
   return url.toString()
 }

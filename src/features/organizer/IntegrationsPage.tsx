@@ -28,7 +28,8 @@ const WEBHOOK_EVENT_OPTIONS = [
 
 export function OrganizerIntegrationsPage() {
   const { eventId } = useParams<{ eventId: string }>()
-  const { data: eventData } = useEventDetail(eventId)
+  const eventQuery = useEventDetail(eventId)
+  const eventData = eventQuery.data
   const accountId = eventData?.account.id
 
   const { data, isLoading, isError, error, refetch } = useAccountIntegrations(accountId)
@@ -44,8 +45,10 @@ export function OrganizerIntegrationsPage() {
   const [webhookEvents, setWebhookEvents] = useState<
     ('session.changed' | 'reservation.created' | 'reservation.cancelled')[]
   >(['session.changed'])
+  const [mappingDraft, setMappingDraft] = useState<{ source: string; target: string }[] | null>(null)
 
-  if (isLoading || !eventData) return <LoadingState rows={6} label="Loading integrations" />
+  if (eventQuery.isError) return <ErrorState message={eventQuery.error.message} onRetry={() => void eventQuery.refetch()} />
+  if (isLoading || eventQuery.isLoading || !eventData) return <LoadingState rows={6} label="Loading integrations" />
   if (isError || !data) {
     return (
       <ErrorState
@@ -58,18 +61,19 @@ export function OrganizerIntegrationsPage() {
   const handleCreateKey = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!newKeyName.trim()) return
-    const created = await createApiKey.mutateAsync(newKeyName)
-    setRevealedKey(created.plaintextOnce)
-    setNewKeyName('')
-    toast.success('Created demo REST API key')
+    createApiKey.mutate(newKeyName, {
+      onSuccess: (created) => { setRevealedKey(created.plaintextOnce); setNewKeyName(''); toast.success('Created demo REST API key') },
+      onError: (error) => toast.error(error.message),
+    })
   }
 
   const handleCreateWebhook = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!webhookUrl.trim() || webhookEvents.length === 0) return
-    await createWebhook.mutateAsync({ url: webhookUrl, events: webhookEvents })
-    setWebhookUrl('')
-    toast.success('Added webhook endpoint')
+    createWebhook.mutate({ url: webhookUrl, events: webhookEvents }, {
+      onSuccess: () => { setWebhookUrl(''); toast.success('Added webhook endpoint') },
+      onError: (error) => toast.error(error.message),
+    })
   }
 
   return (
@@ -107,11 +111,13 @@ export function OrganizerIntegrationsPage() {
                     aria-label={`Toggle ${intg.name}`}
                     checked={intg.connected}
                     onCheckedChange={(connected) => {
-                      void updateIntegration.mutateAsync({
+                      updateIntegration.mutate({
                         integrationId: intg.id,
                         patch: { connected },
+                      }, {
+                        onSuccess: () => toast.success(`${intg.name} ${connected ? 'connected' : 'disconnected'}`),
+                        onError: (error) => toast.error(error.message),
                       })
-                      toast.success(`${intg.name} ${connected ? 'connected' : 'disconnected'}`)
                     }}
                   />
                 </div>
@@ -130,13 +136,25 @@ export function OrganizerIntegrationsPage() {
                     <div className="text-[11px] font-semibold uppercase tracking-wide text-neutral-500">
                       Custom property mapping
                     </div>
-                    {intg.propertyMappings.map((m, idx) => (
-                      <div key={idx} className="flex items-center justify-between text-xs font-mono">
-                        <span className="text-neutral-700">{m.source}</span>
-                        <span className="text-neutral-400">→</span>
-                        <span className="text-[#1D4ED8]">{m.target}</span>
+                    {(mappingDraft ?? intg.propertyMappings).map((m, idx) => (
+                      <div key={m.source} className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+                        <span className="break-all text-neutral-700">{m.source}</span>
+                        {mappingDraft ? <Input aria-label={`HubSpot property for ${m.source}`} className="w-44" value={m.target}
+                          onChange={(e) => setMappingDraft(mappingDraft.map((row, i) => i === idx ? { ...row, target: e.target.value } : row))} />
+                          : <span className="break-all text-[#1D4ED8]">{m.target}</span>}
                       </div>
                     ))}
+                    {mappingDraft ? (
+                      <div className="flex gap-2">
+                        <Button size="xs" variant="outline" onClick={() => setMappingDraft(null)}>Cancel</Button>
+                        <Button size="xs" disabled={updateIntegration.isPending || mappingDraft.some((row) => !row.target.trim())} onClick={() =>
+                          updateIntegration.mutate({ integrationId: intg.id, patch: { propertyMappings: mappingDraft } }, {
+                            onSuccess: () => { setMappingDraft(null); toast.success('HubSpot field mapping saved') },
+                            onError: (error) => toast.error(error.message),
+                          })
+                        }>Save mapping</Button>
+                      </div>
+                    ) : <Button size="xs" variant="outline" onClick={() => setMappingDraft(intg.propertyMappings ?? [])}>Edit mapping</Button>}
                   </div>
                 )}
               </CardContent>
@@ -206,8 +224,10 @@ export function OrganizerIntegrationsPage() {
                     disabled={k.revoked}
                     className="text-red-700 border-red-200 hover:bg-red-50"
                     onClick={() => {
-                      void revokeApiKey.mutateAsync(k.id)
-                      toast.success(`Revoked API key "${k.name}"`)
+                      revokeApiKey.mutate(k.id, {
+                        onSuccess: () => toast.success(`Revoked API key "${k.name}"`),
+                        onError: (error) => toast.error(error.message),
+                      })
                     }}
                   >
                     <Trash2 className="h-3.5 w-3.5 mr-1" />
@@ -234,7 +254,7 @@ export function OrganizerIntegrationsPage() {
                   value={webhookUrl}
                   onChange={(e) => setWebhookUrl(e.target.value)}
                   placeholder="https://hooks.yourcompany.example.com/eventflow"
-                  className="flex-1 min-w-[260px]"
+                  className="min-w-0 flex-1"
                 />
                 <Button type="submit" size="sm" disabled={createWebhook.isPending}>
                   Add webhook
@@ -277,7 +297,7 @@ export function OrganizerIntegrationsPage() {
                       checked={wh.active}
                       aria-label={`Toggle webhook ${wh.url}`}
                       onCheckedChange={(active) =>
-                        void toggleWebhook.mutateAsync({ webhookId: wh.id, active })
+                        toggleWebhook.mutate({ webhookId: wh.id, active }, { onError: (error) => toast.error(error.message) })
                       }
                     />
                   </div>

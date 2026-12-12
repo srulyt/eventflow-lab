@@ -1,4 +1,6 @@
+import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
+import { LoadingState } from '@/components/shared/StateViews'
 import { OrganizerShell } from './shells/OrganizerShell'
 import { PortalShell } from './shells/PortalShell'
 import { LauncherPage } from '@/prototype/LauncherPage'
@@ -6,29 +8,31 @@ import { OutboxPage } from '@/prototype/OutboxPage'
 import { IdeasPage } from '@/prototype/IdeasPage'
 import { FeedbackPage } from '@/prototype/FeedbackPage'
 import { ComparePage } from '@/prototype/ComparePage'
-import { AccountHomePage } from '@/features/organizer/AccountHomePage'
-import { OrganizerOverviewPage } from '@/features/organizer/OverviewPage'
-import { OrganizerRegistrationsPage } from '@/features/organizer/RegistrationsPage'
-import { OrganizerSessionsPage } from '@/features/organizer/SessionsPage'
-import { OrganizerReservationsPage } from '@/features/organizer/ReservationsPage'
-import { OrganizerCheckInPage } from '@/features/organizer/CheckInPage'
-import { OrganizerSessionScanPage } from '@/features/organizer/SessionScanPage'
-import { OrganizerAnnouncementsPage } from '@/features/organizer/AnnouncementsPage'
-import { OrganizerReportsPage } from '@/features/organizer/ReportsPage'
-import { OrganizerIntegrationsPage } from '@/features/organizer/IntegrationsPage'
-import { OrganizerSettingsPage } from '@/features/organizer/SettingsPage'
-import { PortalHomePage } from '@/features/portal/PortalHomePage'
-import { PortalSessionsPage } from '@/features/portal/PortalSessionsPage'
-import { PortalSessionDetailPage } from '@/features/portal/PortalSessionDetailPage'
-import { PortalAgendaPage } from '@/features/portal/PortalAgendaPage'
-import { PortalVenueMapPage } from '@/features/portal/PortalVenueMapPage'
-import { PortalAnnouncementsPage } from '@/features/portal/PortalAnnouncementsPage'
-import { PortalMePage } from '@/features/portal/PortalMePage'
-import { PublicRegistrationPage } from '@/features/registration/PublicRegistrationPage'
-import { StaffAppPage } from '@/features/staff/StaffAppPage'
+
+const AccountHomePage = lazy(() => import('@/features/organizer/AccountHomePage').then((m) => ({ default: m.AccountHomePage })))
+const OrganizerOverviewPage = lazy(() => import('@/features/organizer/OverviewPage').then((m) => ({ default: m.OrganizerOverviewPage })))
+const OrganizerRegistrationsPage = lazy(() => import('@/features/organizer/RegistrationsPage').then((m) => ({ default: m.OrganizerRegistrationsPage })))
+const OrganizerSessionsPage = lazy(() => import('@/features/organizer/SessionsPage').then((m) => ({ default: m.OrganizerSessionsPage })))
+const OrganizerReservationsPage = lazy(() => import('@/features/organizer/ReservationsPage').then((m) => ({ default: m.OrganizerReservationsPage })))
+const OrganizerCheckInPage = lazy(() => import('@/features/organizer/CheckInPage').then((m) => ({ default: m.OrganizerCheckInPage })))
+const OrganizerSessionScanPage = lazy(() => import('@/features/organizer/SessionScanPage').then((m) => ({ default: m.OrganizerSessionScanPage })))
+const OrganizerAnnouncementsPage = lazy(() => import('@/features/organizer/AnnouncementsPage').then((m) => ({ default: m.OrganizerAnnouncementsPage })))
+const OrganizerReportsPage = lazy(() => import('@/features/organizer/ReportsPage').then((m) => ({ default: m.OrganizerReportsPage })))
+const OrganizerIntegrationsPage = lazy(() => import('@/features/organizer/IntegrationsPage').then((m) => ({ default: m.OrganizerIntegrationsPage })))
+const OrganizerSettingsPage = lazy(() => import('@/features/organizer/SettingsPage').then((m) => ({ default: m.OrganizerSettingsPage })))
+const PortalHomePage = lazy(() => import('@/features/portal/PortalHomePage').then((m) => ({ default: m.PortalHomePage })))
+const PortalSessionsPage = lazy(() => import('@/features/portal/PortalSessionsPage').then((m) => ({ default: m.PortalSessionsPage })))
+const PortalSessionDetailPage = lazy(() => import('@/features/portal/PortalSessionDetailPage').then((m) => ({ default: m.PortalSessionDetailPage })))
+const PortalAgendaPage = lazy(() => import('@/features/portal/PortalAgendaPage').then((m) => ({ default: m.PortalAgendaPage })))
+const PortalVenueMapPage = lazy(() => import('@/features/portal/PortalVenueMapPage').then((m) => ({ default: m.PortalVenueMapPage })))
+const PortalAnnouncementsPage = lazy(() => import('@/features/portal/PortalAnnouncementsPage').then((m) => ({ default: m.PortalAnnouncementsPage })))
+const PortalMePage = lazy(() => import('@/features/portal/PortalMePage').then((m) => ({ default: m.PortalMePage })))
+const PublicRegistrationPage = lazy(() => import('@/features/registration/PublicRegistrationPage').then((m) => ({ default: m.PublicRegistrationPage })))
+const StaffAppPage = lazy(() => import('@/features/staff/StaffAppPage').then((m) => ({ default: m.StaffAppPage })))
 
 export function AppRoutes() {
   return (
+    <Suspense fallback={<div className="p-5"><LoadingState rows={4} label="Opening EventFlow screen" /></div>}>
     <Routes>
       {/* Prototype launcher & tools */}
       <Route path="/" element={<LauncherPage />} />
@@ -77,5 +81,6 @@ export function AppRoutes() {
       {/* Fallback */}
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </Suspense>
   )
 }

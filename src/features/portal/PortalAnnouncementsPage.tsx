@@ -11,13 +11,13 @@ import {
   useMyAgenda,
   useUpdateAttendeePreferences,
 } from '@/api/hooks'
-import { PRIYANKA_ATTENDEE_ID } from '@/mocks/seed/dataops2027'
+import { PRIYANKA_ATTENDEE_ID } from '@/prototype/personas'
 import { formatEventDateTimeFull } from '@/lib/time'
 
 export function PortalAnnouncementsPage() {
   const { eventId } = useParams<{ eventId: string }>()
   const { data: eventData } = useEventDetail(eventId)
-  const { data: announcements, isLoading, isError, error, refetch } = useAnnouncements(eventId)
+  const { data: announcements, isLoading, isError, error, refetch } = useAnnouncements(eventId, PRIYANKA_ATTENDEE_ID)
   const { data: agenda } = useMyAgenda(eventId, PRIYANKA_ATTENDEE_ID)
   const updatePrefs = useUpdateAttendeePreferences(eventId ?? '', PRIYANKA_ATTENDEE_ID)
 
@@ -75,7 +75,7 @@ export function PortalAnnouncementsPage() {
           <Switch
             id="portal-push-toggle"
             checked={pushOn}
-            disabled={updatePrefs.isPending}
+            disabled={!agenda?.attendee || updatePrefs.isPending}
             onCheckedChange={(checked) => void handlePushToggle(checked)}
           />
         </CardContent>

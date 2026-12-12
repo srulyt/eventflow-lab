@@ -3,6 +3,9 @@ import { Link } from 'react-router-dom'
 import { ArrowLeft, Columns2 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Label } from '@/components/ui/label'
+import { usePrototypeStore } from './store'
+import { FLAG_REGISTRY } from './flags'
+import { IDEAS_REGISTRY } from '@/ideas'
 import {
   Select,
   SelectContent,
@@ -12,18 +15,22 @@ import {
 } from '@/components/ui/select'
 
 const COMPARE_ROUTES = [
-  { label: 'Attendee Portal › My Agenda (DataOps 2027)', route: '/portal/evt-dataops-2027/agenda', persona: 'attendee' },
+  ...new Map(IDEAS_REGISTRY.flatMap((idea) => idea.surfaces).map((surface) => [surface.route, surface])).values(),
   { label: 'Attendee Portal › Sessions (DataOps 2027)', route: '/portal/evt-dataops-2027/sessions', persona: 'attendee' },
   { label: 'Organizer › Sessions (DataOps 2027)', route: '/organizer/evt-dataops-2027/sessions', persona: 'organizer-enterprise' },
 ]
 
 const FLAG_PRESETS = [
   { label: 'Baseline (All flags off)', param: '' },
-  { label: 'agenda-overlap-warning: Variant A (Day banner)', param: 'agenda-overlap-warning:variant-a' },
-  { label: 'agenda-overlap-warning: Variant B (Card badges)', param: 'agenda-overlap-warning:variant-b' },
+  ...Object.values(FLAG_REGISTRY).flatMap((flag) =>
+    flag.type === 'variant'
+      ? (flag.variants ?? []).filter((v) => v.value !== 'off').map((v) => ({ label: `${flag.name}: ${v.label}`, param: `${flag.id}:${v.value}` }))
+      : [{ label: flag.name, param: flag.id }],
+  ),
 ]
 
 export function ComparePage() {
+  const clockIso = usePrototypeStore((state) => state.clockIso)
   const [routeIdx, setRouteIdx] = useState('0')
   const [leftFlags, setLeftFlags] = useState('')
   const [rightFlags, setRightFlags] = useState('agenda-overlap-warning:variant-a')
@@ -33,9 +40,11 @@ export function ComparePage() {
   const buildIframeSrc = (flagsParam: string) => {
     const base = window.location.origin + window.location.pathname
     const sp = new URLSearchParams()
-    sp.set('persona', chosen.persona)
+    sp.set('persona', chosen.persona ?? 'organizer-enterprise')
     sp.set('present', '1')
-    if (flagsParam) sp.set('flags', flagsParam)
+    sp.set('compare', '1')
+    sp.set('clock', clockIso)
+    sp.set('flags', flagsParam)
     return `${base}?${sp.toString()}#${chosen.route}`
   }
 
@@ -62,10 +71,10 @@ export function ComparePage() {
             </div>
           </div>
 
-          <div className="w-80">
+          <div className="w-full min-w-0 sm:w-80">
             <Label className="text-xs text-neutral-500">Screen to compare</Label>
             <Select value={routeIdx} onValueChange={setRouteIdx}>
-              <SelectTrigger className="mt-1">
+              <SelectTrigger className="mt-1 w-full min-w-0">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -80,10 +89,10 @@ export function ComparePage() {
         </div>
 
         <div className="grid gap-4 md:grid-cols-2">
-          <div>
+          <div className="min-w-0">
             <Label className="text-xs text-neutral-500">Left pane</Label>
             <Select value={leftFlags || '__none__'} onValueChange={(v) => setLeftFlags(v === '__none__' ? '' : v)}>
-              <SelectTrigger className="mt-1">
+              <SelectTrigger className="mt-1 w-full min-w-0">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -96,10 +105,10 @@ export function ComparePage() {
             </Select>
           </div>
 
-          <div>
+          <div className="min-w-0">
             <Label className="text-xs text-neutral-500">Right pane</Label>
             <Select value={rightFlags || '__none__'} onValueChange={(v) => setRightFlags(v === '__none__' ? '' : v)}>
-              <SelectTrigger className="mt-1">
+              <SelectTrigger className="mt-1 w-full min-w-0">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

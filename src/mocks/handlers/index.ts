@@ -1,21 +1,28 @@
 import { http, HttpResponse } from 'msw'
-import { getDb, persistDb } from '@/mocks/db'
+import { exportDbJson, getDb, importDbJson, persistDb, resetDb } from '@/mocks/db'
+import { SCENARIOS, type ScenarioId } from '@/mocks/scenarios'
 import {
   areReservationsClosed,
   computeSessionAttendance,
   computeSessionInterest,
+  countVisibleStars,
   flushTimeBasedJobs,
   isCatalogPublishedAt,
   isRegistrationVisibleAt,
+  isStarActiveAt,
   queueSessionChangeAlert,
+  recordInterestChange,
 } from '@/mocks/db/rules'
 import { ensureLazyCatalogGenerated } from '@/mocks/seed/portfolio'
 import { applyNetworkSimulation } from '@/mocks/network'
+import { checkoutPrice, ticketsAsOf } from '@/mocks/db/checkout'
+import { demoEmail, demoPhone } from '@/lib/demo-contact'
 import { getDemoNowIso } from '@/prototype/clock'
 import { formatEventDayKey, isSessionOverlap } from '@/lib/time'
 import type {
   AnnouncementRecord,
   ApiKeyRecord,
+  EventRecord,
   OutboxChannel,
   RegistrationRecord,
   ReservationRecord,
@@ -29,6 +36,19 @@ import type {
 
 function api(path: string): string {
   return `*/api/v2${path}`
+}
+
+function apiError(status: number, error: string, message: string) {
+  return HttpResponse.json({ error, message }, { status })
+}
+
+function eventAsOf(event: EventRecord, nowIso: string): EventRecord {
+  const day = formatEventDayKey(nowIso, event.timeZone)
+  return {
+    ...event,
+    status: event.status === 'draft' ? 'draft' : day > event.endDate ? 'completed' : day >= event.startDate ? 'live' : 'upcoming',
+    catalogStatus: isCatalogPublishedAt(event, nowIso) ? 'published' : event.catalogStatus === 'draft' ? 'draft' : 'scheduled',
+  }
 }
 
 async function getReadyDb(bypassFailure = false) {
@@ -70,7 +90,7 @@ export const handlers = [
                   r.status !== 'cancelled' &&
                   isRegistrationVisibleAt(r.registeredAt, nowIso),
               ).length
-        return { ...e, registrationCount: regCount }
+        return { ...eventAsOf(e, nowIso), registrationCount: regCount }
       })
       .sort((a, b) => a.startDate.localeCompare(b.startDate))
 
@@ -93,7 +113,7 @@ export const handlers = [
     const account = db.accounts[event.accountId]
     const rooms = Object.values(db.rooms).filter((r) => r.eventId === event.id)
     const catalogVisible = isCatalogPublishedAt(event, nowIso)
-    return HttpResponse.json({ event, account, rooms, catalogVisible })
+    return HttpResponse.json({ event: eventAsOf(event, nowIso), account, rooms, catalogVisible })
   }),
 
   http.patch(api('/events/:eventId'), async ({ params, request }) => {
@@ -189,7 +209,7 @@ export const handlers = [
       .slice(0, 8)
 
     return HttpResponse.json({
-      event,
+      event: eventAsOf(event, nowIso),
       totalRegistrations: visibleRegs.length,
       expectedAttendees: event.expectedAttendees,
       grossRevenueCents,
@@ -251,7 +271,7 @@ export const handlers = [
 
       const myStars = new Map(
         Object.values(db.stars)
-          .filter((st) => st.eventId === event.id && st.attendeeId === attendeeId)
+          .filter((st) => st.eventId === event.id && st.attendeeId === attendeeId && isStarActiveAt(st, nowIso))
           .map((st) => [st.sessionId, st]),
       )
       const myReservations = new Map(
@@ -297,8 +317,9 @@ export const handlers = [
     }
 
     // Organizer view
+    const starCounts = countVisibleStars(db, nowIso)
     const organizerSessions = list.map((s) => {
-      const { stars, as_of } = computeSessionInterest(db, s, nowIso)
+      const { stars, as_of } = computeSessionInterest(db, s, nowIso, starCounts)
       const reservedCount = Object.values(db.reservations).filter((r) => r.sessionId === s.id).length
       return {
         ...s,
@@ -323,8 +344,11 @@ export const handlers = [
     const view = url.searchParams.get('view') || 'portal'
 
     if (view === 'portal') {
+      if (!isCatalogPublishedAt(db.events[session.eventId], nowIso)) {
+        return apiError(404, 'catalog_not_published', 'The session catalog is not open yet.')
+      }
       const star = Object.values(db.stars).find(
-        (st) => st.sessionId === session.id && st.attendeeId === attendeeId,
+        (st) => st.sessionId === session.id && st.attendeeId === attendeeId && isStarActiveAt(st, nowIso),
       )
       const myRes = Object.values(db.reservations).find(
         (r) => r.sessionId === session.id && r.attendeeId === attendeeId,
@@ -388,7 +412,7 @@ export const handlers = [
     }
     const room = db.rooms[body.roomId]
     const id = `${event.id.toUpperCase().slice(4, 8)}-${Object.keys(db.sessions).length + 1}`
-    const capacity = body.roomCapacity ?? room?.capacity ?? null
+    const capacity = body.roomCapacity
     const reservationRequired =
       Boolean(body.reservationRequired) &&
       Boolean(account?.hasReservationsAddon) &&
@@ -577,10 +601,12 @@ export const handlers = [
     if (!event) {
       return HttpResponse.json({ error: 'not_found', message: 'Event not found' }, { status: 404 })
     }
+    if (ensureLazyCatalogGenerated(db, event.id)) await persistDb(db)
+    const starCounts = countVisibleStars(db, nowIso)
     const items = Object.values(db.sessions)
       .filter((s) => s.eventId === event.id)
       .map((s) => {
-        const { stars, as_of } = computeSessionInterest(db, s, nowIso)
+        const { stars, as_of } = computeSessionInterest(db, s, nowIso, starCounts)
         return { session_id: s.id, stars, as_of }
       })
     return HttpResponse.json(items)
@@ -604,8 +630,15 @@ export const handlers = [
     const eventId = String(params.eventId)
     const attendeeId = String(params.attendeeId)
     const attendee = db.registrations[attendeeId]
+    const event = db.events[eventId]
+    if (!event) return apiError(404, 'not_found', 'Event not found.')
+    const matchingAttendee = attendee?.eventId === eventId && attendee.registeredAt <= nowIso
+      ? attendee : undefined
+    if (!isCatalogPublishedAt(event, nowIso)) {
+      return HttpResponse.json({ attendee: matchingAttendee, sessions: [] })
+    }
     const stars = Object.values(db.stars).filter(
-      (st) => st.eventId === eventId && st.attendeeId === attendeeId,
+      (st) => matchingAttendee && st.eventId === eventId && st.attendeeId === attendeeId && isStarActiveAt(st, nowIso),
     )
     const myReservations = new Map(
       Object.values(db.reservations)
@@ -646,7 +679,7 @@ export const handlers = [
       .sort((a, b) => a.startTime.localeCompare(b.startTime))
 
     return HttpResponse.json({
-      attendee,
+      attendee: matchingAttendee,
       sessions,
     })
   }),
@@ -659,12 +692,17 @@ export const handlers = [
       return HttpResponse.json({ error: 'not_found', message: 'Session not found' }, { status: 404 })
     }
     const body = (await request.json()) as { attendee_id: string }
-    const existing = Object.values(db.stars).find(
-      (st) => st.sessionId === session.id && st.attendeeId === body.attendee_id,
-    )
-    if (!existing) {
-      const id = `star-${body.attendee_id}-${session.id}`
-      const attendee = db.registrations[body.attendee_id]
+    const attendee = db.registrations[body.attendee_id]
+    if (!attendee || attendee.eventId !== session.eventId || attendee.registeredAt > nowIso) {
+      return apiError(404, 'not_found', 'Attendee registration not found for this event.')
+    }
+    if (!isCatalogPublishedAt(db.events[session.eventId], nowIso)) {
+      return apiError(422, 'catalog_not_published', 'The session catalog is not open yet.')
+    }
+    const matching = Object.values(db.stars).filter((st) => st.sessionId === session.id && st.attendeeId === body.attendee_id)
+    if (!matching.some((st) => isStarActiveAt(st, nowIso))) {
+      const future = matching.find((st) => st.createdAt > nowIso && !st.removedAt)
+      const id = future?.id ?? `star-${body.attendee_id}-${session.id}-${Object.keys(db.stars).length + 1}`
       db.stars[id] = {
         id,
         eventId: session.eventId,
@@ -673,35 +711,35 @@ export const handlers = [
         createdAt: nowIso,
         reminderEnabled: attendee?.remindersEnabled ?? true,
       }
-      db.interestDeltas[session.id] = (db.interestDeltas[session.id] ?? 0) + 1
+      if (!future) recordInterestChange(db, session.id, nowIso, 1)
       await persistDb(db)
     }
     return HttpResponse.json({ starred: true }, { status: 201 })
   }),
 
   http.delete(api('/sessions/:sessionId/star'), async ({ params, request }) => {
-    const { err, db } = await getReadyDb()
+    const { err, db, nowIso } = await getReadyDb()
     if (err) return err
     const sessionId = String(params.sessionId)
     const attendeeId = new URL(request.url).searchParams.get('attendee_id') || ''
     const existing = Object.values(db.stars).find(
-      (st) => st.sessionId === sessionId && st.attendeeId === attendeeId,
+      (st) => st.sessionId === sessionId && st.attendeeId === attendeeId && isStarActiveAt(st, nowIso),
     )
     if (existing) {
-      delete db.stars[existing.id]
-      db.interestDeltas[sessionId] = (db.interestDeltas[sessionId] ?? 0) - 1
+      existing.removedAt = nowIso
+      recordInterestChange(db, sessionId, nowIso, -1)
       await persistDb(db)
     }
     return HttpResponse.json({ starred: false })
   }),
 
   http.patch(api('/sessions/:sessionId/reminder'), async ({ params, request }) => {
-    const { err, db } = await getReadyDb()
+    const { err, db, nowIso } = await getReadyDb()
     if (err) return err
     const sessionId = String(params.sessionId)
     const body = (await request.json()) as { attendee_id: string; enabled: boolean }
     const star = Object.values(db.stars).find(
-      (st) => st.sessionId === sessionId && st.attendeeId === body.attendee_id,
+      (st) => st.sessionId === sessionId && st.attendeeId === body.attendee_id && isStarActiveAt(st, nowIso),
     )
     if (star) {
       star.reminderEnabled = body.enabled
@@ -723,11 +761,6 @@ export const handlers = [
     }
     if (body.remindersEnabled !== undefined) {
       reg.remindersEnabled = body.remindersEnabled
-      for (const st of Object.values(db.stars)) {
-        if (st.attendeeId === reg.id) {
-          st.reminderEnabled = body.remindersEnabled
-        }
-      }
     }
     if (body.webPushOptIn !== undefined) {
       reg.webPushOptIn = body.webPushOptIn
@@ -818,6 +851,15 @@ export const handlers = [
       )
     }
 
+    if (!session.reservationRequired || !session.roomCapacity) {
+      return apiError(422, 'reservation_not_required', 'This session does not take reservations.')
+    }
+    const attendee = db.registrations[body.attendee_id]
+    if (!attendee || attendee.eventId !== session.eventId || attendee.registeredAt > nowIso ||
+        attendee.status === 'cancelled' || attendee.status === 'refunded') {
+      return apiError(404, 'not_found', 'Attendee registration not found for this event.')
+    }
+
     if (areReservationsClosed(session, nowIso)) {
       return HttpResponse.json(
         {
@@ -870,7 +912,6 @@ export const handlers = [
       )
     }
 
-    const attendee = db.registrations[body.attendee_id]
     const reservationId = `res-${session.id}-${body.attendee_id}`
     const created: ReservationRecord = {
       id: reservationId,
@@ -886,10 +927,10 @@ export const handlers = [
 
     // Reserved sessions are automatically added to My Agenda!
     const hasStar = Object.values(db.stars).some(
-      (st) => st.sessionId === session.id && st.attendeeId === body.attendee_id,
+      (st) => st.sessionId === session.id && st.attendeeId === body.attendee_id && isStarActiveAt(st, nowIso),
     )
     if (!hasStar) {
-      const starId = `star-${body.attendee_id}-${session.id}`
+      const starId = `star-${body.attendee_id}-${session.id}-${Object.keys(db.stars).length + 1}`
       db.stars[starId] = {
         id: starId,
         eventId: session.eventId,
@@ -898,7 +939,7 @@ export const handlers = [
         createdAt: nowIso,
         reminderEnabled: attendee?.remindersEnabled ?? true,
       }
-      db.interestDeltas[session.id] = (db.interestDeltas[session.id] ?? 0) + 1
+      recordInterestChange(db, session.id, nowIso, 1)
     }
 
     await persistDb(db)
@@ -956,10 +997,12 @@ export const handlers = [
       .filter((r) => r.eventId === event.id && isRegistrationVisibleAt(r.registeredAt, nowIso))
       .map((r) => ({
         ...r,
+        checkedInAt: r.checkedInAt && r.checkedInAt <= nowIso ? r.checkedInAt : undefined,
+        badgePrinted: !!(r.badgePrinted && r.checkedInAt && r.checkedInAt <= nowIso),
         // Derive live checked_in status as of demo clock
         status:
-          r.status === 'confirmed' && r.checkedInAt && isRegistrationVisibleAt(r.checkedInAt, nowIso)
-            ? ('checked_in' as const)
+          r.status === 'confirmed' || r.status === 'checked_in'
+            ? (r.checkedInAt && r.checkedInAt <= nowIso ? 'checked_in' as const : 'confirmed' as const)
             : r.status,
       }))
 
@@ -976,15 +1019,17 @@ export const handlers = [
       })
     }
 
-    regs.sort((a, b) => b.registeredAt.localeCompare(a.registeredAt))
+    regs.sort(url.searchParams.get('sort') === 'checked_in'
+      ? (a, b) => (b.checkedInAt ?? '').localeCompare(a.checkedInAt ?? '')
+      : (a, b) => b.registeredAt.localeCompare(a.registeredAt))
     const total = regs.length
     const items = includeAll ? regs : regs.slice((page - 1) * pageSize, page * pageSize)
 
-    const ticketTypes = Object.values(db.ticketTypes).filter((t) => t.eventId === event.id)
+    const ticketTypes = ticketsAsOf(db, event.id, nowIso)
     const addons = Object.values(db.addons).filter((a) => a.eventId === event.id)
     const discountCodes = Object.values(db.discountCodes).filter((d) => d.eventId === event.id)
     const waitlist = Object.values(db.waitlist)
-      .filter((w) => w.eventId === event.id)
+      .filter((w) => w.eventId === event.id && w.joinedAt <= nowIso)
       .sort((a, b) => a.joinedAt.localeCompare(b.joinedAt))
     const questions = Object.values(db.registrationQuestions).filter((qs) => qs.eventId === event.id)
 
@@ -998,6 +1043,37 @@ export const handlers = [
       discountCodes,
       waitlist,
       questions,
+    })
+  }),
+
+  http.get(api('/events/:eventId/checkout'), async ({ params }) => {
+    const { err, db, nowIso } = await getReadyDb()
+    if (err) return err
+    const eventId = String(params.eventId)
+    if (!db.events[eventId]) return apiError(404, 'not_found', 'Event not found.')
+    if (ensureLazyCatalogGenerated(db, eventId)) await persistDb(db)
+    return HttpResponse.json({
+      ticketTypes: ticketsAsOf(db, eventId, nowIso),
+      addons: Object.values(db.addons).filter((a) => a.eventId === eventId),
+      questions: Object.values(db.registrationQuestions).filter((q) => q.eventId === eventId),
+    })
+  }),
+
+  http.post(api('/events/:eventId/checkout/quote'), async ({ params, request }) => {
+    const { err, db, nowIso } = await getReadyDb()
+    if (err) return err
+    const { ticketTypeId, addonIds, discountCode } = (await request.json()) as {
+      ticketTypeId: string; addonIds: string[]; discountCode?: string
+    }
+    const ticket = ticketsAsOf(db, String(params.eventId), nowIso).find((t) => t.id === ticketTypeId)
+    if (!ticket || ticket.salesEnd <= nowIso || ticket.sold >= ticket.quantity) {
+      return apiError(409, 'ticket_unavailable', 'This ticket type is no longer available.')
+    }
+    const price = checkoutPrice(db, ticket, addonIds, discountCode)
+    if (!price.ok) return apiError(422, 'invalid_checkout', price.error)
+    return HttpResponse.json({
+      ticketCents: price.ticketCents, totalCents: price.totalCents,
+      discount: price.discount ? { code: price.discount.code, percentOff: price.discount.percentOff } : null,
     })
   }),
 
@@ -1019,8 +1095,9 @@ export const handlers = [
       addonIds?: string[]
       dietaryRequirements?: string
       discountCode?: string
+      answers?: Record<string, string>
     }
-    const ticket = db.ticketTypes[body.ticketTypeId]
+    const ticket = ticketsAsOf(db, event.id, nowIso).find((t) => t.id === body.ticketTypeId)
     if (!ticket) {
       return HttpResponse.json({ error: 'invalid_ticket', message: 'Ticket type not found' }, { status: 400 })
     }
@@ -1030,26 +1107,23 @@ export const handlers = [
         { status: 409 },
       )
     }
-
-    let ticketPrice = ticket.priceCents
-    let appliedCode: string | undefined
-    if (body.discountCode) {
-      const code = Object.values(db.discountCodes).find(
-        (d) => d.eventId === event.id && d.code.toUpperCase() === body.discountCode?.trim().toUpperCase(),
-      )
-      if (
-        code &&
-        code.usedCount < code.usageLimit &&
-        code.appliesToTicketTypeIds.includes(ticket.id)
-      ) {
-        ticketPrice = Math.round(ticketPrice * (1 - code.percentOff / 100))
-        code.usedCount += 1
-        appliedCode = code.code
-      }
+    if (ticket.salesEnd <= nowIso) return apiError(422, 'sales_closed', 'Sales have ended for this ticket.')
+    if (!demoEmail.safeParse(body.email).success || (body.phone && !demoPhone.safeParse(body.phone).success)) {
+      return apiError(422, 'invalid_contact', 'Use an example.com email address and a fictional 555-01xx phone number.')
     }
-
-    const addonIds = body.addonIds ?? []
-    const addonTotal = addonIds.reduce((sum, aid) => sum + (db.addons[aid]?.priceCents ?? 0), 0)
+    const addonIds = [...new Set(body.addonIds ?? [])]
+    const price = checkoutPrice(db, ticket, addonIds, body.discountCode)
+    if (!price.ok) return apiError(422, 'invalid_checkout', price.error)
+    const answers: Record<string, string> = {}
+    for (const question of Object.values(db.registrationQuestions).filter((q) => q.eventId === event.id)) {
+      if (question.showIfAnyAddonIds && !question.showIfAnyAddonIds.some((id) => addonIds.includes(id))) continue
+      const answer = body.answers?.[question.id]?.trim()
+      if ((question.required && !answer) || (answer && question.options && !question.options.includes(answer))) {
+        return apiError(422, 'invalid_answer', `Answer this registration question: ${question.label}.`)
+      }
+      if (answer) answers[question.id] = answer
+    }
+    if (price.discount) price.discount.usedCount += 1
     const num = Object.keys(db.registrations).length + 2001
     const id = `reg-${event.id}-${num}`
     const badgeCode = `${event.slug.slice(0, 4).toUpperCase()}-${num}`
@@ -1067,8 +1141,9 @@ export const handlers = [
       ticketTypeName: ticket.name,
       addonIds,
       dietaryRequirements: body.dietaryRequirements?.trim() || undefined,
-      discountCode: appliedCode,
-      amountPaidCents: ticketPrice + addonTotal,
+      answers,
+      discountCode: price.discount?.code,
+      amountPaidCents: price.totalCents,
       status: 'confirmed',
       registeredAt: nowIso,
       badgeCode,
@@ -1076,7 +1151,6 @@ export const handlers = [
       remindersEnabled: true,
     }
     db.registrations[id] = reg
-    ticket.sold += 1
 
     const outId = `out-conf-${id}`
     db.outbox[outId] = {
@@ -1089,7 +1163,7 @@ export const handlers = [
       recipientCount: 1,
       recipientSummary: `${reg.firstName} ${reg.lastName} (${reg.email})`,
       subject: `Registration confirmed: ${event.name}`,
-      body: `Hi ${reg.firstName},\n\nYou're registered for ${event.name} (${event.city}).\nTicket: ${ticket.name}\nBadge code: ${badgeCode}\nTotal paid (Test mode): $${((ticketPrice + addonTotal) / 100).toFixed(2)}\n\nBring your QR code from the Attendee Portal for quick badge pickup.`,
+      body: `Hi ${reg.firstName},\n\nYou're registered for ${event.name} (${event.city}).\nTicket: ${ticket.name}\nBadge code: ${badgeCode}\nTotal paid (Test mode): $${(price.totalCents / 100).toFixed(2)}\n\nBring your confirmation QR code for quick badge pickup.`,
       includesAttendeeIds: [reg.id],
     }
 
@@ -1110,14 +1184,16 @@ export const handlers = [
     }
 
     if (body.action === 'checkin') {
-      reg.checkedInAt = nowIso
+      if (reg.status === 'cancelled' || reg.status === 'refunded' || reg.registeredAt > nowIso) {
+        return apiError(422, 'registration_not_active', 'Only an active registration can be checked in.')
+      }
+      if (!reg.checkedInAt || reg.checkedInAt > nowIso) reg.checkedInAt = nowIso
       reg.status = 'checked_in'
     } else if (body.action === 'print_badge') {
-      reg.badgePrinted = true
-      if (!reg.checkedInAt) {
-        reg.checkedInAt = nowIso
-        reg.status = 'checked_in'
+      if (reg.status === 'cancelled' || reg.status === 'refunded' || !reg.checkedInAt || reg.checkedInAt > nowIso) {
+        return apiError(422, 'not_checked_in', 'Check in this attendee before printing their badge.')
       }
+      reg.badgePrinted = true
     } else if (body.action === 'resend_confirmation') {
       const outId = `out-resend-${reg.id}-${new Date(nowIso).getTime()}`
       db.outbox[outId] = {
@@ -1167,6 +1243,13 @@ export const handlers = [
       company?: string
     }
     const ticket = db.ticketTypes[body.ticketTypeId]
+    const visibleTicket = ticketsAsOf(db, event.id, nowIso).find((t) => t.id === body.ticketTypeId)
+    if (!visibleTicket || visibleTicket.sold < visibleTicket.quantity) {
+      return apiError(422, 'ticket_not_sold_out', 'Waitlists are only available for sold-out ticket types.')
+    }
+    if (!demoEmail.safeParse(body.email).success) {
+      return apiError(422, 'invalid_contact', 'Use an example.com email address.')
+    }
     const id = `wl-${event.id}-${Object.keys(db.waitlist).length + 1}`
     const entry: WaitlistEntryRecord = {
       id,
@@ -1213,12 +1296,16 @@ export const handlers = [
   }),
 
   // ---- ANNOUNCEMENTS ----
-  http.get(api('/events/:eventId/announcements'), async ({ params }) => {
-    const { err, db } = await getReadyDb()
+  http.get(api('/events/:eventId/announcements'), async ({ params, request }) => {
+    const { err, db, nowIso } = await getReadyDb()
     if (err) return err
     const eventId = String(params.eventId)
+    const attendeeId = new URL(request.url).searchParams.get('attendee')
+    const attendee = attendeeId && db.registrations[attendeeId]
     const list = Object.values(db.announcements)
-      .filter((a) => a.eventId === eventId)
+      .filter((a) => a.eventId === eventId && a.createdAt <= nowIso &&
+        (!attendeeId || (a.status === 'sent' && !!a.sentAt && a.sentAt <= nowIso &&
+          (a.audience === 'everyone' || (!!attendee && attendee.eventId === eventId && attendee.ticketTypeId === a.audience)))))
       .sort((a, b) => (b.sentAt ?? b.createdAt).localeCompare(a.sentAt ?? a.createdAt))
     return HttpResponse.json(list)
   }),
@@ -1345,42 +1432,67 @@ export const handlers = [
   }),
 
   http.post(api('/staff/scans'), async ({ request }) => {
-    const { err, db, nowIso } = await getReadyDb()
-    if (err) return err
     const body = (await request.json()) as {
       device_id: string
       event_id: string
       session_id: string
+      offline?: boolean
       scans: { badge_code: string; attendee_id?: string; scanned_at: string }[]
     }
+    const { err, db, nowIso } = await getReadyDb(body.offline)
+    if (err) return err
     const device = db.devices[body.device_id]
-    const accepted: string[] = []
-    for (let i = 0; i < body.scans.length; i++) {
-      const s = body.scans[i]
-      const reg =
-        (s.attendee_id ? db.registrations[s.attendee_id] : undefined) ??
-        Object.values(db.registrations).find(
-          (r) => r.eventId === body.event_id && r.badgeCode.toUpperCase() === s.badge_code.toUpperCase(),
-        )
-      const id = `scan-${new Date(nowIso).getTime()}-${Object.keys(db.scans).length + i}`
+    const session = db.sessions[body.session_id]
+    if (!device || !session || device.eventId !== body.event_id || session.eventId !== device.eventId || session.roomId !== device.assignedRoomId) {
+      return apiError(422, 'invalid_session', 'Select a session in the room assigned to this device.')
+    }
+    const registrations = Object.values(db.registrations).filter((r) =>
+      r.eventId === device.eventId && r.registeredAt <= nowIso &&
+      r.status !== 'cancelled' && r.status !== 'refunded')
+    if (!registrations.length) return apiError(422, 'no_attendees', 'No registered attendees to scan.')
+    const scans = body.scans.map((scan) => {
+      const code = scan.badge_code.trim().split(':').at(-1)?.toUpperCase()
+      const reg = code
+        ? registrations.find((r) => r.badgeCode.toUpperCase() === code)
+        : registrations[Math.floor(Math.random() * registrations.length)]
+      return { reg, scannedAt: scan.scanned_at }
+    })
+    if (scans.some(({ reg }) => !reg)) {
+      return apiError(404, 'unknown_badge', 'No registered attendee matches that badge ID.')
+    }
+    const badgeCodes: string[] = []
+    for (const { reg, scannedAt } of scans) {
+      if (!reg) continue
+      const id = `scan-${Object.keys(db.scans).length + 1}`
       db.scans[id] = {
         id,
         eventId: body.event_id,
         sessionId: body.session_id,
         deviceId: body.device_id,
-        attendeeId: reg?.id ?? `unknown-${s.badge_code}`,
-        badgeCode: s.badge_code,
-        scannedAt: s.scanned_at,
-        uploadedAt: nowIso,
+        attendeeId: reg.id,
+        badgeCode: reg.badgeCode,
+        scannedAt,
+        uploadedAt: body.offline ? null : nowIso,
       }
-      accepted.push(id)
+      badgeCodes.push(reg.badgeCode)
     }
-    if (device) {
-      device.lastSyncAt = nowIso
-      device.unsentScans = 0
-    }
+    if (body.offline) device.unsentScans += badgeCodes.length
+    else device.lastSyncAt = nowIso
     await persistDb(db)
-    return HttpResponse.json({ uploaded: accepted.length, synced_at: nowIso }, { status: 201 })
+    return HttpResponse.json({ uploaded: body.offline ? 0 : badgeCodes.length, queued: device.unsentScans, badgeCodes }, { status: 201 })
+  }),
+
+  http.post(api('/staff/devices/:deviceId/sync'), async ({ params }) => {
+    const { err, db, nowIso } = await getReadyDb()
+    if (err) return err
+    const device = db.devices[String(params.deviceId)]
+    if (!device) return apiError(404, 'not_found', 'Device not found.')
+    const queued = Object.values(db.scans).filter((scan) => scan.deviceId === device.id && !scan.uploadedAt)
+    for (const scan of queued) scan.uploadedAt = nowIso
+    device.lastSyncAt = nowIso
+    device.unsentScans = 0
+    await persistDb(db)
+    return HttpResponse.json({ uploaded: queued.length, synced_at: nowIso })
   }),
 
   // Documented public Attendance endpoint (available ONLY after 02:00 UTC nightly run)
@@ -1559,10 +1671,35 @@ export const handlers = [
   }),
 
   // ---- PROTOTYPE OUTBOX & FLUSH (bypasses error injection so prototype chrome stays reliable) ----
+  http.get(api('/prototype/state'), async () => HttpResponse.json(JSON.parse(await exportDbJson()))),
+
+  http.put(api('/prototype/state'), async ({ request }) => {
+    try {
+      await importDbJson(await request.text())
+      return HttpResponse.json({ imported: true })
+    } catch (error) {
+      if (error instanceof SyntaxError || error instanceof TypeError) {
+        return apiError(422, 'invalid_state', 'Choose an EventFlow state JSON exported from this version.')
+      }
+      throw error
+    }
+  }),
+
+  http.post(api('/prototype/reset'), async ({ request }) => {
+    const { scenarioId } = (await request.json()) as { scenarioId?: ScenarioId }
+    if (scenarioId && !Object.hasOwn(SCENARIOS, scenarioId)) {
+      return apiError(422, 'invalid_scenario', 'Scenario not found.')
+    }
+    await resetDb(scenarioId ? SCENARIOS[scenarioId].patchDb : undefined)
+    return HttpResponse.json({ reset: true })
+  }),
+
   http.get(api('/prototype/outbox'), async () => {
     const { err, db } = await getReadyDb(true)
     if (err) return err
-    const messages = Object.values(db.outbox).sort((a, b) => b.sentAt.localeCompare(a.sentAt))
+    const nowIso = getDemoNowIso()
+    const messages = Object.values(db.outbox).filter((message) => message.sentAt <= nowIso)
+      .sort((a, b) => b.sentAt.localeCompare(a.sentAt))
     const pendingChangeAlerts = Object.values(db.pendingChangeAlerts)
     return HttpResponse.json({ messages, pendingChangeAlerts })
   }),

@@ -3,9 +3,9 @@ import { QRCodeSVG } from 'qrcode.react'
 import { BadgeCheck, Building2, Mail, Ticket } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
-import { ErrorState, LoadingState } from '@/components/shared/StateViews'
+import { EmptyState, ErrorState, LoadingState } from '@/components/shared/StateViews'
 import { useEventDetail, useMyAgenda } from '@/api/hooks'
-import { PRIYANKA_ATTENDEE_ID } from '@/mocks/seed/dataops2027'
+import { PRIYANKA_ATTENDEE_ID } from '@/prototype/personas'
 import { formatDateRange } from '@/lib/time'
 
 export function PortalMePage() {
@@ -27,6 +27,7 @@ export function PortalMePage() {
   }
 
   const attendee = agenda?.attendee
+  if (!attendee) return <EmptyState title="No registration for this event" description="Your ticket and check-in QR code will appear here when you are registered." />
   const event = eventData.event
 
   return (
@@ -51,36 +52,36 @@ export function PortalMePage() {
         <CardContent className="grid gap-6 sm:grid-cols-[200px_1fr] items-center">
           <div className="flex flex-col items-center rounded-xl border border-neutral-200 bg-white p-4">
             <QRCodeSVG
-              value={`EVENTFLOW:${event.id}:${attendee?.badgeCode ?? 'DO27-1001'}`}
+              value={`EVENTFLOW:${event.id}:${attendee.badgeCode}`}
               size={160}
             />
             <span className="mt-2 font-mono text-xs text-neutral-600">
-              {attendee?.badgeCode ?? 'DO27-1001'}
+              {attendee.badgeCode}
             </span>
           </div>
 
           <div className="space-y-3 text-sm">
             <div>
               <div className="text-lg font-semibold text-neutral-950">
-                {attendee ? `${attendee.firstName} ${attendee.lastName}` : 'Priyanka Shah'}
+                {attendee.firstName} {attendee.lastName}
               </div>
               <div className="text-neutral-600">
-                {attendee?.jobTitle ?? 'Senior Data Engineer'}
+                {attendee.jobTitle}
               </div>
             </div>
 
             <div className="space-y-1.5 text-neutral-700">
               <div className="flex items-center gap-2">
                 <Building2 className="h-4 w-4 text-neutral-400" />
-                <span>{attendee?.company ?? 'Halvorsen Freight'}</span>
+                <span>{attendee.company}</span>
               </div>
               <div className="flex items-center gap-2">
                 <Mail className="h-4 w-4 text-neutral-400" />
-                <span>{attendee?.email ?? 'priyanka.shah@halvorsen-freight.example.com'}</span>
+                <span>{attendee.email}</span>
               </div>
               <div className="flex items-center gap-2">
                 <Ticket className="h-4 w-4 text-neutral-400" />
-                <span>{attendee?.ticketTypeName ?? 'Full Conference Pass'}</span>
+                <span>{attendee.ticketTypeName}</span>
               </div>
             </div>
 

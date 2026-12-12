@@ -2,7 +2,7 @@ import Papa from 'papaparse'
 import { triggerFileDownload } from './format'
 
 export function toCsv<T extends Record<string, unknown>>(rows: T[], columns?: string[]): string {
-  return Papa.unparse(rows, columns ? { columns } : undefined)
+  return Papa.unparse(rows, { columns, escapeFormulae: true })
 }
 
 export function downloadCsv<T extends Record<string, unknown>>(

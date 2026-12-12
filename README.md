@@ -9,11 +9,12 @@ A **frontend-only, high-fidelity clickable prototype** of **EventFlow** (Decembe
 Requires **Node.js 22 LTS** or newer.
 
 ```bash
-npm install
+npm ci
 npm run dev
 ```
 
 Open the local URL printed by Vite (default `http://localhost:5173`).
+Start with **Open as Nina** for the Sessions dashboard, or pick a scenario to rewind the demo to a known state.
 
 ### Available Scripts
 
@@ -48,6 +49,8 @@ Prototype controls use a distinct **violet** chrome so they are never confused w
 - **Feedback (`/prototype/feedback` & Feedback button):** Capture reactions, ideas, questions, or bugs with auto-captured context and optional numbered screen pins. Export to Markdown, CSV, JSON, clipboard, or prefilled GitHub issues (set `VITE_FEEDBACK_REPO=owner/repo`).
 - **Ideas & Side-by-Side Compare (`/prototype/ideas`, `/prototype/compare`):** Toggle ideas (such as the example `agenda-overlap-warning` Variant A/B) and compare two flag sets side by side.
 
+Product changes persist in IndexedDB; demo settings and feedback persist in local storage. Reset or scenario selection restores fictional product data without deleting captured feedback. Share links carry demo settings, not private browser edits or feedback. Compare uses independent copies of the seed at the same demo time, so changes in a pane don't affect the main demo.
+
 ## Built-in PM Scenarios
 
 1. **Two weeks before DataOps** (default) — Nina, Tue 2 Mar 2027, 09:00 CT.
@@ -74,3 +77,5 @@ To enable deployment:
 3. Push to `main` (or run the **Deploy to GitHub Pages** workflow manually from the Actions tab).
 
 > Note: GitHub Pages visibility for private repositories depends on your GitHub plan and organization settings.
+
+For a local Pages-style preview in PowerShell, run `$env:VITE_BASE_PATH = '/eventflow-lab/'`, `npm run build`, then `npm run preview`. Use `/eventflow-lab/` on the preview server. Use localhost or HTTPS so the browser can start the service worker.
