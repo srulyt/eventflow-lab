@@ -8,17 +8,17 @@
 - [x] Initialize MSW service worker (`public/mockServiceWorker.js`) with `BASE_URL`-aware registration
 
 ## Milestone 2: Deterministic Seed, Mock DB, Clock & API Layer (P0)
-- [ ] Save `src/mocks/fixtures/dataops-summit-2027-draft-agenda.csv` verbatim from appendix
-- [ ] Generate static fixture `src/mocks/fixtures/dataops-summit-2027-details.ts` (2–3 sentence abstracts, speakers from listed company / 3 panelists + moderator for panels, 2–4 tags per session — zero runtime text generation)
-- [ ] Implement demo clock (`src/prototype/clock.ts`) as single source of truth for "now"
-- [ ] Implement deterministic seeders:
-  - [ ] SummitWorks account + DataOps Summit 2027 (full detail: 14 rooms, 96 sessions, ~1,180 registrations, tickets, discount codes, Priyanka Shah's 12 stars, Interest curve, post-event scans)
-  - [ ] HealthTech Forward 2026 (completed: 104 sessions, 7 tracks, Cumberland A/B, `EV-26258-S043` exact stats, ~15% over capacity, ~20% under 40%, max ~166%)
-  - [ ] SummitWorks 15 additional 2027 portfolio events (lazy deterministic catalog generation on first open)
-  - [ ] Riverbend Chamber of Commerce account (Pro plan, Annual Meeting & Business Expo 2027, Business Before Hours, Golf Outing 2027 with 12-person sold-out waitlist)
-- [ ] Build pluggable mock DB (`src/mocks/db`) with IndexedDB (`idb-keyval`) in browser and in-memory store in tests, versioned storage key, export/import/reset
-- [ ] Implement MSW 2 handlers under `${BASE_URL}api/v2/` mirroring documented public API + screen endpoints, enforcing exact Dec 2026 product rules (title-only search, Interest 15-min refresh & ramp, reservations full/closed/overlap/cancel/addon, change-alert hourly coalescing, 02:00 UTC nightly scan processing, latency/error/offline simulation)
-- [ ] Build typed API client and TanStack Query hooks in `src/api/`
+- [x] Save `src/mocks/fixtures/dataops-summit-2027-draft-agenda.csv` verbatim from appendix
+- [x] Generate static fixture `src/mocks/fixtures/dataops-summit-2027-details.ts` (2–3 sentence abstracts, speakers from listed company / 3 panelists + moderator for panels, 2–4 tags per session — zero runtime text generation)
+- [x] Implement demo clock (`src/prototype/clock.ts`) as single source of truth for "now"
+- [x] Implement deterministic seeders:
+  - [x] SummitWorks account + DataOps Summit 2027 (full detail: 14 rooms, 96 sessions, ~1,180 registrations, tickets, discount codes, Priyanka Shah's 12 stars, Interest curve, post-event scans)
+  - [x] HealthTech Forward 2026 (completed: 104 sessions, 7 tracks, Cumberland A/B, `EV-26258-S043` exact stats, ~15% over capacity, ~20% under 40%, max ~166%)
+  - [x] SummitWorks 15 additional 2027 portfolio events (lazy deterministic catalog generation on first open)
+  - [x] Riverbend Chamber of Commerce account (Pro plan, Annual Meeting & Business Expo 2027, Business Before Hours, Golf Outing 2027 with 12-person sold-out waitlist)
+- [x] Build pluggable mock DB (`src/mocks/db`) with IndexedDB (`idb-keyval`) in browser and in-memory store in tests, versioned storage key, export/import/reset
+- [x] Implement MSW 2 handlers under `${BASE_URL}api/v2/` mirroring documented public API + screen endpoints, enforcing exact Dec 2026 product rules (title-only search, Interest 15-min refresh & ramp, reservations full/closed/overlap/cancel/addon, change-alert hourly coalescing, 02:00 UTC nightly scan processing, latency/error/offline simulation)
+- [x] Build typed API client and TanStack Query hooks in `src/api/`
 
 ## Milestone 3: Prototype Toolkit Core, Shells & P0 Screens
 - [ ] Build Prototype Zustand store (`src/prototype/store.ts`), URL query state sync (`src/prototype/url-state.ts`), feature flag registry (`src/prototype/flags.ts`)

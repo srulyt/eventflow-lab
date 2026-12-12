@@ -1,0 +1,97 @@
+session_id,date,start_time,track,title,format,level,speaker_company,room,room_capacity
+DO27-001,2027-03-16,10:30,Data Engineering,Data contracts that engineers actually keep,Workshop,Intermediate,Tern Analytics,Room 18B,180
+DO27-002,2027-03-16,10:30,Analytics & BI,Semantic layers in the real world,Talk,Intermediate,Quantive,Room 10B,80
+DO27-003,2027-03-16,10:30,AI & ML in Production,LLMs on enterprise data: what worked,Talk,Intermediate,Quantive,Room 16A,120
+DO27-004,2027-03-16,10:30,Governance & Privacy,Privacy engineering patterns,Talk,Intermediate,Northbeam,Ballroom D,450
+DO27-005,2027-03-16,10:30,Data Leadership,The CDO's first 100 days,Talk,Intermediate,Mosaic Bank,Ballroom E,350
+DO27-006,2027-03-16,10:30,Platform & Cost,FinOps for data platforms,Talk,Intermediate,Orchid Systems,Room 12,100
+DO27-007,2027-03-16,11:45,Data Engineering,Testing pipelines like software,Talk,Intermediate,Juniper Media,Room 10A,80
+DO27-008,2027-03-16,11:45,Analytics & BI,Metrics everyone trusts,Talk,Intermediate,Kestrel Insurance,Room 18A,220
+DO27-009,2027-03-16,11:45,AI & ML in Production,Evaluating RAG systems,Panel,Intermediate,Kestrel Insurance,Room 17,150
+DO27-010,2027-03-16,11:45,Governance & Privacy,Data catalogs that get used,Workshop,Intermediate,Arcadia Retail,Room 18B,180
+DO27-011,2027-03-16,11:45,Data Leadership,Building a data product team,Talk,Intermediate,Pebble Health,Ballroom D,450
+DO27-012,2027-03-16,11:45,Platform & Cost,Warehouse cost control,Workshop,Intermediate,Orchid Systems,Room 10B,80
+DO27-013,2027-03-16,13:45,Data Engineering,Streaming without tears,Panel,Advanced,Mosaic Bank,Ballroom D,450
+DO27-014,2027-03-16,13:45,Analytics & BI,Self-service without chaos,Talk,Intermediate,Vector Freight,Room 16B,120
+DO27-015,2027-03-16,13:45,AI & ML in Production,Feature stores two years later,Talk,Intermediate,Arcadia Retail,Room 16A,120
+DO27-016,2027-03-16,13:45,Governance & Privacy,Access control at scale,Talk,Intermediate,Quantive,Room 12,100
+DO27-017,2027-03-16,13:45,Data Leadership,Data strategy on one page,Workshop,Intro,Arcadia Retail,Room 17,150
+DO27-018,2027-03-16,13:45,Platform & Cost,Multi-cloud data architecture,Talk,Intermediate,Northbeam,Ballroom E,350
+DO27-019,2027-03-16,15:00,Data Engineering,"dbt at 2,000 models",Talk,Intro,Mosaic Bank,Ballroom E,350
+DO27-020,2027-03-16,15:00,Analytics & BI,Dashboard retirement program,Talk,Intermediate,Northbeam,Room 10B,80
+DO27-021,2027-03-16,15:00,AI & ML in Production,MLOps for small teams,Panel,Intermediate,Mosaic Bank,Room 18B,180
+DO27-022,2027-03-16,15:00,Governance & Privacy,Data retention by design,Workshop,Intro,Bluefin AI,Room 18A,220
+DO27-023,2027-03-16,15:00,Data Leadership,Hiring data engineers in 2027,Workshop,Intermediate,Quantive,Room 16B,120
+DO27-024,2027-03-16,15:00,Platform & Cost,Serverless analytics,Workshop,Intermediate,Arcadia Retail,Room 16A,120
+DO27-025,2027-03-16,16:15,Data Engineering,Incremental models done right,Talk,Intro,Vector Freight,Room 12,100
+DO27-026,2027-03-16,16:15,Analytics & BI,Product analytics for B2B,Panel,Intro,Pebble Health,Room 18B,180
+DO27-027,2027-03-16,16:15,AI & ML in Production,Agents in data workflows,Workshop,Intro,Lattice Labs,Ballroom E,350
+DO27-028,2027-03-16,16:15,Governance & Privacy,Governance without gridlock,Talk,Intermediate,Tern Analytics,Room 10A,80
+DO27-029,2027-03-16,16:15,Data Leadership,Funding the data platform,Talk,Intermediate,Lattice Labs,Room 10B,80
+DO27-030,2027-03-16,16:15,Platform & Cost,Storage tiering,Workshop,Intermediate,Kestrel Insurance,Room 16B,120
+DO27-031,2027-03-17,09:30,Data Engineering,Orchestration showdown,Workshop,Intermediate,Lattice Labs,Room 16B,120
+DO27-032,2027-03-17,09:30,Analytics & BI,Experimentation platforms,Talk,Intermediate,Northbeam,Ballroom D,450
+DO27-033,2027-03-17,09:30,AI & ML in Production,Fine-tuning vs prompting,Talk,Intro,Orchid Systems,Room 12,100
+DO27-034,2027-03-17,09:30,Governance & Privacy,PII discovery with AI,Talk,Intro,Bluefin AI,Room 10B,80
+DO27-035,2027-03-17,09:30,Data Leadership,Data literacy programs,Talk,Intermediate,Kestrel Insurance,Room 17,150
+DO27-036,2027-03-17,09:30,Platform & Cost,Platform team charters,Talk,Intro,Northbeam,Room 16A,120
+DO27-037,2027-03-17,10:45,Data Engineering,Schema evolution in practice,Talk,Intermediate,Helios Data,Room 16A,120
+DO27-038,2027-03-17,10:45,Analytics & BI,Forecasting for finance teams,Talk,Advanced,Northbeam,Ballroom E,350
+DO27-039,2027-03-17,10:45,AI & ML in Production,Monitoring model drift,Talk,Intermediate,Northbeam,Room 18B,180
+DO27-040,2027-03-17,10:45,Governance & Privacy,Lineage that answers questions,Workshop,Intermediate,Pebble Health,Room 12,100
+DO27-041,2027-03-17,10:45,Data Leadership,Leading through AI hype,Talk,Intermediate,Granite Cloud,Room 10A,80
+DO27-042,2027-03-17,10:45,Platform & Cost,Query performance tuning,Talk,Advanced,Lattice Labs,Room 16B,120
+DO27-043,2027-03-17,12:00,Data Engineering,Backfills without fear,Talk,Intermediate,Lattice Labs,Room 18B,180
+DO27-044,2027-03-17,12:00,Analytics & BI,Natural-language BI: hype check,Talk,Intermediate,Arcadia Retail,Room 18A,220
+DO27-045,2027-03-17,12:00,AI & ML in Production,Vector search at scale,Workshop,Intermediate,Arcadia Retail,Room 10B,80
+DO27-046,2027-03-17,12:00,Governance & Privacy,Policy as code,Talk,Intermediate,Orchid Systems,Room 10A,80
+DO27-047,2027-03-17,12:00,Data Leadership,Data mesh: two years in,Talk,Intro,Orchid Systems,Room 12,100
+DO27-048,2027-03-17,12:00,Platform & Cost,Capacity planning for data,Workshop,Intermediate,Vector Freight,Room 16A,120
+DO27-049,2027-03-17,14:00,Data Engineering,Pipelines as products,Workshop,Intermediate,Granite Cloud,Room 18B,180
+DO27-050,2027-03-17,14:00,Analytics & BI,Data storytelling workshop,Talk,Intro,Bluefin AI,Ballroom D,450
+DO27-051,2027-03-17,14:00,AI & ML in Production,AI cost control,Workshop,Intermediate,Tern Analytics,Room 10B,80
+DO27-052,2027-03-17,14:00,Governance & Privacy,Cross-border data transfer,Talk,Intro,Quantive,Room 17,150
+DO27-053,2027-03-17,14:00,Data Leadership,Operating models compared,Panel,Intermediate,Bluefin AI,Room 10A,80
+DO27-054,2027-03-17,14:00,Platform & Cost,Migrating off legacy ETL,Talk,Intermediate,Juniper Media,Room 16A,120
+DO27-055,2027-03-17,15:15,Data Engineering,Batch is not dead,Panel,Intro,Northbeam,Room 18B,180
+DO27-056,2027-03-17,15:15,Analytics & BI,BI on the lakehouse,Panel,Intro,Bluefin AI,Room 16B,120
+DO27-057,2027-03-17,15:15,AI & ML in Production,Synthetic data in practice,Talk,Advanced,Lattice Labs,Room 17,150
+DO27-058,2027-03-17,15:15,Governance & Privacy,Consent management,Talk,Intro,Helios Data,Room 12,100
+DO27-059,2027-03-17,15:15,Data Leadership,Measuring data ROI,Talk,Advanced,Helios Data,Room 10A,80
+DO27-060,2027-03-17,15:15,Platform & Cost,Open source vs managed services,Talk,Intermediate,Lattice Labs,Ballroom D,450
+DO27-061,2027-03-17,16:30,Data Engineering,Change data capture at scale,Talk,Intermediate,Kestrel Insurance,Room 18A,220
+DO27-062,2027-03-17,16:30,Analytics & BI,Embedded analytics,Panel,Intermediate,Tern Analytics,Room 10B,80
+DO27-063,2027-03-17,16:30,AI & ML in Production,GenAI governance in production,Talk,Intermediate,Lattice Labs,Room 16A,120
+DO27-064,2027-03-17,16:30,Governance & Privacy,Data ethics boards,Talk,Intermediate,Vector Freight,Ballroom D,450
+DO27-065,2027-03-17,16:30,Data Leadership,Women in data leadership panel,Talk,Intro,Quantive,Ballroom E,350
+DO27-066,2027-03-17,16:30,Platform & Cost,Kubernetes for data,Talk,Intermediate,Lattice Labs,Room 12,100
+DO27-067,2027-03-18,09:30,Data Engineering,Data quality gates in CI,Workshop,Advanced,Juniper Media,Room 10B,80
+DO27-068,2027-03-18,09:30,Analytics & BI,KPI trees,Workshop,Intermediate,Quantive,Ballroom E,350
+DO27-069,2027-03-18,09:30,AI & ML in Production,From notebook to production,Talk,Intermediate,Northbeam,Room 17,150
+DO27-070,2027-03-18,09:30,Governance & Privacy,Audit readiness,Talk,Intermediate,Juniper Media,Room 12,100
+DO27-071,2027-03-18,09:30,Data Leadership,Managing up with metrics,Workshop,Intermediate,Lattice Labs,Room 16B,120
+DO27-072,2027-03-18,09:30,Platform & Cost,Data platform SLOs,Talk,Intro,Orchid Systems,Room 16A,120
+DO27-073,2027-03-18,10:45,Data Engineering,Event modeling workshop,Talk,Intermediate,Lattice Labs,Room 12,100
+DO27-074,2027-03-18,10:45,Analytics & BI,Analytics engineering careers,Panel,Intro,Granite Cloud,Room 10B,80
+DO27-075,2027-03-18,10:45,AI & ML in Production,Recommendation systems 101,Workshop,Advanced,Pebble Health,Room 16A,120
+DO27-076,2027-03-18,10:45,Governance & Privacy,Classifying sensitive data,Talk,Intermediate,Lattice Labs,Room 17,150
+DO27-077,2027-03-18,10:45,Data Leadership,Vendor consolidation,Talk,Intermediate,Bluefin AI,Room 18B,180
+DO27-078,2027-03-18,10:45,Platform & Cost,Disaster recovery for data,Talk,Intro,Northbeam,Room 10A,80
+DO27-079,2027-03-18,12:00,Data Engineering,Idempotent pipelines,Panel,Intro,Lattice Labs,Room 18B,180
+DO27-080,2027-03-18,12:00,Analytics & BI,Cost of a dashboard,Talk,Intro,Lattice Labs,Room 16B,120
+DO27-081,2027-03-18,12:00,AI & ML in Production,Responsible AI checklists,Talk,Intro,Tern Analytics,Room 12,100
+DO27-082,2027-03-18,12:00,Governance & Privacy,Data sharing agreements,Talk,Intermediate,Vector Freight,Room 17,150
+DO27-083,2027-03-18,12:00,Data Leadership,Career ladders for data teams,Panel,Intermediate,Arcadia Retail,Room 16A,120
+DO27-084,2027-03-18,12:00,Platform & Cost,Internal developer platforms for data,Talk,Intermediate,Tern Analytics,Ballroom D,450
+DO27-085,2027-03-18,13:45,Data Engineering,Lakehouse table formats compared,Talk,Intermediate,Granite Cloud,Room 18A,220
+DO27-086,2027-03-18,13:45,Analytics & BI,Measuring data team impact,Talk,Intermediate,Granite Cloud,Room 16B,120
+DO27-087,2027-03-18,13:45,AI & ML in Production,Shipping AI features weekly,Workshop,Intermediate,Juniper Media,Room 10A,80
+DO27-088,2027-03-18,13:45,Governance & Privacy,Federated governance,Talk,Intermediate,Helios Data,Room 17,150
+DO27-089,2027-03-18,13:45,Data Leadership,Executive fireside chat,Workshop,Advanced,Lattice Labs,Room 12,100
+DO27-090,2027-03-18,13:45,Platform & Cost,Benchmarking warehouses,Talk,Intermediate,Mosaic Bank,Room 18B,180
+DO27-091,2027-03-18,15:00,Data Engineering,Debugging late data,Panel,Advanced,Mosaic Bank,Ballroom E,350
+DO27-092,2027-03-18,15:00,Analytics & BI,Reporting for regulators,Talk,Advanced,Bluefin AI,Ballroom D,450
+DO27-093,2027-03-18,15:00,AI & ML in Production,LLM observability,Talk,Advanced,Arcadia Retail,Room 16A,120
+DO27-094,2027-03-18,15:00,Governance & Privacy,Regulatory roundup 2027,Workshop,Advanced,Northbeam,Room 18B,180
+DO27-095,2027-03-18,15:00,Data Leadership,Data team rituals,Talk,Intermediate,Granite Cloud,Room 17,150
+DO27-096,2027-03-18,15:00,Platform & Cost,Cost allocation by team,Panel,Intro,Mosaic Bank,Room 10A,80
