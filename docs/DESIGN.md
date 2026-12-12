@@ -4,6 +4,11 @@ This is the visual language for every EventFlow product surface in this prototyp
 December 2026 product **as a designer would ship it**; it never adds product capabilities.
 Prototype chrome (`src/prototype/`) stays visibly different: deep violet, compact, tool-like.
 
+**Companion docs:**
+- [`COMPONENTS.md`](COMPONENTS.md): the control library, with props, copy-paste examples and page recipes.
+- The live gallery at `/prototype/design-system`, which shows every token and component.
+- [`IDEAS.md`](IDEAS.md): building feature-flagged idea screens with this system.
+
 ## Principles → UI
 
 | Product principle | What it means on screen |

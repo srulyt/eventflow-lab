@@ -70,3 +70,27 @@ The package is named `eventflow-prototype`; the existing `eventflow-lab` checkou
 - Checkout sells one ticket per run; `TEAM5` is visible as a configured group discount and cannot be redeemed in that checkout. Wi-Fi, badge printing, payment, and external integrations are simulations.
 - Compare panes share a clock state at launch but use separate, freshly seeded data. Feedback is retained when resetting product data. Export/import is a versioned product-data snapshot, not a capture of the browser's local feedback and settings.
 - The March Business Before Hours event is a representative occurrence of the monthly breakfast. No recurring-event scheduling UI was added.
+
+## 11. Idea Kit (extending the prototype)
+- **Decision:** Each idea is a self-contained folder (`src/ideas/<idea-id>/`) discovered with Vite `import.meta.glob`:
+  - `idea.ts`: metadata, the flag, routes and nav;
+  - `handlers.ts`: MSW endpoints;
+  - `seed.ts`: seed data.
+
+  `defineIdea()` always creates an off-by-default flag. `FLAG_REGISTRY` is derived from the ideas.
+- **Rationale:** Students and agents can add a complete business concept without editing shared registries, the router or the shells. That removes merge conflicts between student teams and makes "off = baseline" structural rather than a convention.
+- **Data:** Idea data lives in `db.ideas[ideaId][table][rowId]` (schema v3), seeded at the end of `createSeededDatabase()`. It is therefore reset, scenario-loaded and exported with everything else. Idea endpoints sit under `/api/v2/ideas/<idea-id>/`. They are built with `src/mocks/ideas-kit.ts`, which applies the same network simulation and demo-clock job flushing as the baseline handlers.
+- **Layering:** The UI registry (`src/ideas/index.ts`) imports only `idea.ts` files. Handlers and seeds are globbed by separate mock-layer registries (`src/ideas/handlers.ts`, `src/ideas/seeds.ts`), so components never import `src/mocks`.
+- **Routes:** An idea route is rendered behind `IdeaRouteGate`. While the flag is off, it explains the idea and offers to switch it on, so shared links never dead-end. Idea nav items appear only while their flag is on, and carry a violet "Idea" marker.
+- **Guardrails:** `src/test/ideas-registry.test.ts` validates every idea:
+  - the ID matches the folder;
+  - the flag is off by default;
+  - the README has its required sections;
+  - at least one surface is listed;
+  - routes don't reuse a baseline path.
+- **Bundle size:** Idea seeds and handlers are bundled with the mock backend in the entry chunk. Splitting them would create a circular chunk dependency, so `chunkSizeWarningLimit` is 750 kB and the reason is documented in `vite.config.ts`.
+- **Agent access:**
+  - `AGENTS.md` is the canonical, agent-neutral instruction file.
+  - `CLAUDE.md` imports it. `.github/copilot-instructions.md`, `.github/instructions/*.instructions.md` (path-scoped), the `/new-idea` prompt and the `eventflow-idea` skill restate it for Copilot.
+  - Humans start at `docs/STUDENT-GUIDE.md`.
+

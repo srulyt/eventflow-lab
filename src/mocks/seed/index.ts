@@ -9,8 +9,9 @@ import { seedDataOps2027, SUMMITWORKS_ACCOUNT_ID } from './dataops2027'
 import { seedHealthTech2026 } from './healthtech2026'
 import { RIVERBEND_ACCOUNT_ID, seedRiverbend } from './riverbend'
 import { seedSummitWorksPortfolio } from './portfolio'
+import { seedIdeas } from '@/ideas/seeds'
 
-export const DB_SCHEMA_VERSION = 2
+export const DB_SCHEMA_VERSION = 3
 
 export function createSeededDatabase(): MockDatabase {
   const db: MockDatabase = {
@@ -38,6 +39,7 @@ export function createSeededDatabase(): MockDatabase {
     webhooks: {},
     outbox: {},
     firedReminderKeys: {},
+    ideas: {},
   }
 
   // SummitWorks Enterprise account
@@ -162,6 +164,9 @@ export function createSeededDatabase(): MockDatabase {
       db.webhooks[wh.id] = wh
     }
   }
+
+  // Idea-owned data (feature-flagged ideas in src/ideas/) is seeded last so it can reference baseline records.
+  seedIdeas(db)
 
   return db
 }

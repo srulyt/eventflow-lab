@@ -16,6 +16,8 @@ npm run dev
 Open the local URL printed by Vite (default `http://localhost:5173`).
 Start with **Open as Nina** for the Sessions dashboard, or pick a scenario to rewind the demo to a known state.
 
+> **Extending the prototype?** Students: start with **[`docs/STUDENT-GUIDE.md`](docs/STUDENT-GUIDE.md)**. AI agents: start with **[`AGENTS.md`](AGENTS.md)**. Turning a business concept into a working, flag-gated screen takes one brief (`docs/templates/concept-brief.md`) and one command (`npm run new-idea`).
+
 ### Available Scripts
 
 | Command | Purpose |
@@ -27,6 +29,7 @@ Start with **Open as Nina** for the Sessions dashboard, or pick a scenario to re
 | `npm run lint` | Run ESLint across `src/` |
 | `npm run test` | Run Vitest + Testing Library + MSW Node suite |
 | `npm run check` | Run `typecheck`, `lint`, `test`, and `build` |
+| `npm run new-idea -- <id> --title "…" --shell organizer\|portal\|standalone\|inline` | Scaffold a working, feature-flagged idea in `src/ideas/<id>/` |
 
 ## Personas & Product Surfaces
 
@@ -47,6 +50,7 @@ Prototype controls use a distinct **violet** chrome so they are never confused w
 - **Shareable Links (`Copy link`):** Captures persona, event, demo clock, scenario, active flags, and presentation mode in URL query params (e.g. `?persona=attendee&clock=2027-03-17T10:10&flags=agenda-overlap-warning#/portal/evt-dataops-2027/agenda`).
 - **Outbox (`/prototype/outbox`):** Inspect every email and simulated web push message sent (confirmations, hourly coalesced session-change alerts, 15-minute reminders, announcements, waitlist offers) plus pending hourly batches.
 - **Feedback (`/prototype/feedback` & Feedback button):** Capture reactions, ideas, questions, or bugs with auto-captured context and optional numbered screen pins. Export to Markdown, CSV, JSON, clipboard, or prefilled GitHub issues (set `VITE_FEEDBACK_REPO=owner/repo`).
+- **Design system (`/prototype/design-system`):** A live gallery of every EventFlow token and component, with copy-paste usage snippets.
 - **Ideas & Side-by-Side Compare (`/prototype/ideas`, `/prototype/compare`):** Toggle ideas (such as the example `agenda-overlap-warning` Variant A/B) and compare two flag sets side by side.
 
 Product changes persist in IndexedDB; demo settings and feedback persist in local storage. Reset or scenario selection restores fictional product data without deleting captured feedback. Share links carry demo settings, not private browser edits or feedback. Compare uses independent copies of the seed at the same demo time, so changes in a pane don't affect the main demo.
@@ -65,11 +69,39 @@ Product changes persist in IndexedDB; demo settings and feedback persist in loca
 
 ## Design System
 
-The visual language (tokens, page grammar, shared building blocks, accessibility rules) is documented in `docs/DESIGN.md`. New screens and ideas should reuse `src/components/shared/Page.tsx` (`PageHeader`, `Panel`, `StatCard`, `TrackBadge`, `StatusPill` …) so they look native to EventFlow.
+The design system is documented in three places:
+- **`docs/DESIGN.md`**: the visual language (tokens, page grammar, accessibility rules).
+- **`docs/COMPONENTS.md`**: the control library, with props, examples and recipes.
+- **`/prototype/design-system`**: a live gallery of every component.
 
-## Adding a New Idea
+Build every screen, including ideas, from `src/components/shared/` (`PageHeader`, `Panel`, `StatCard`, `TrackBadge`, `StatusPill` …) and `src/components/ui/` (shadcn/ui) so it looks native to EventFlow.
 
-See `docs/eventflow-product-today.md` and `.github/copilot-instructions.md`, or run the `.github/prompts/new-idea.prompt.md` prompt in VS Code Copilot Chat. Every idea lives under `src/ideas/<idea-id>/` behind an off-by-default flag in `src/prototype/flags.ts`.
+## Extending the Prototype with Ideas
+
+Every new concept is an **idea**: a self-contained folder in `src/ideas/<idea-id>/`, behind a flag that is off by default. Ideas are discovered automatically. An idea can add:
+- organizer pages with sidebar entries;
+- Attendee Portal pages with nav tabs;
+- standalone pages at `/ideas/<id>`;
+- inline changes to existing screens.
+
+Each idea can also have its own mock API endpoints (`/api/v2/ideas/<id>/…`) and seed data that resets with the demo.
+
+```bash
+npm run new-idea -- sponsor-lead-capture --title "Sponsor lead capture" --shell organizer --group "Event day"
+npm run dev   # open http://localhost:5173/?flags=sponsor-lead-capture#/organizer/evt-dataops-2027/sponsor-lead-capture
+```
+
+| Doc | Audience |
+|---|---|
+| [`docs/STUDENT-GUIDE.md`](docs/STUDENT-GUIDE.md) | Humans: setup, tour, concept brief, working with an agent, review and demo |
+| [`AGENTS.md`](AGENTS.md) (plus `CLAUDE.md`, `.github/copilot-instructions.md`, `.github/instructions/`, `.github/skills/eventflow-idea/`, `/new-idea` prompt) | AI agents |
+| [`docs/IDEAS.md`](docs/IDEAS.md) | Both: the complete idea guide (anatomy, mock API, tests, definition of done) |
+| [`docs/templates/concept-brief.md`](docs/templates/concept-brief.md) | The business concept template |
+
+Examples:
+- `src/ideas/volunteer-shifts/`: organizer and attendee screens, with its own mock API.
+- `src/ideas/sponsor-lead-capture/`: a read-only organizer dashboard with list → detail and CSV export, built by an agent from a one-page concept brief.
+- `src/ideas/agenda-overlap-warning/`: an inline A/B change to My Agenda.
 
 ## Deploying to GitHub Pages
 

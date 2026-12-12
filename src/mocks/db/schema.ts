@@ -318,6 +318,13 @@ export interface EventRecord {
   seed: number
 }
 
+/**
+ * Idea-scoped data that lives alongside the baseline tables:
+ * `ideas[ideaId][table][rowId] = row`. Seeded by `src/ideas/seeds.ts`, reset with the demo,
+ * and included in export/import. Access it through `ideaTable()` in `src/mocks/db/idea-store.ts`.
+ */
+export type IdeaDataStore = Record<string, Record<string, Record<string, unknown>>>
+
 export interface MockDatabase {
   version: number
   accounts: Record<string, AccountRecord>
@@ -348,4 +355,6 @@ export interface MockDatabase {
   outbox: Record<string, OutboxMessageRecord>
   /** Tracked fired reminder keys so reminders are emitted once as clock passes T-15m */
   firedReminderKeys: Record<string, boolean>
+  /** Data owned by feature-flagged ideas in `src/ideas/<idea-id>/`. Never used by baseline screens. */
+  ideas: IdeaDataStore
 }

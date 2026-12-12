@@ -12,6 +12,9 @@ export default defineConfig({
     },
   },
   build: {
+    // The entry chunk carries the in-browser mock backend (seeds + MSW handlers, including every idea's
+    // seed/handlers). It grows as students add ideas; 750 kB (~200 kB gzip) is acceptable for a prototype.
+    chunkSizeWarningLimit: 750,
     rollupOptions: {
       output: {
         manualChunks(id) {

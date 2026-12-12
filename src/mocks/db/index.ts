@@ -73,7 +73,8 @@ function isDatabaseSnapshot(value: unknown): value is MockDatabase {
     'registrationQuestions', 'registrations', 'waitlist', 'stars', 'interestDeltas',
     'reservations', 'pendingChangeAlerts', 'announcements', 'devices', 'scans', 'payouts',
     'integrations', 'apiKeys', 'webhooks', 'outbox', 'firedReminderKeys',
-  ] satisfies (Exclude<keyof MockDatabase, 'version'>)[]
+  ] satisfies (Exclude<keyof MockDatabase, 'version' | 'ideas'>)[]
+  if (!isRecord(value.ideas)) return false
   return tables.every((key) => {
     const table = value[key]
     return isRecord(table) && Object.entries(table).every(([id, entry]) => {

@@ -18,6 +18,7 @@ import { applyNetworkSimulation } from '@/mocks/network'
 import { checkoutPrice, ticketsAsOf } from '@/mocks/db/checkout'
 import { demoEmail, demoPhone } from '@/lib/demo-contact'
 import { getDemoNowIso } from '@/prototype/clock'
+import { ideaHandlers } from '@/ideas/handlers'
 import { formatEventDayKey, isSessionOverlap } from '@/lib/time'
 import type {
   AnnouncementRecord,
@@ -63,7 +64,7 @@ async function getReadyDb(bypassFailure = false) {
   return { err: null, db, nowIso }
 }
 
-export const handlers = [
+const coreHandlers = [
   // ---- ACCOUNTS & EVENTS ----
   http.get(api('/accounts'), async () => {
     const { err, db } = await getReadyDb()
@@ -1713,3 +1714,6 @@ export const handlers = [
     })
   }),
 ]
+
+/** Baseline handlers first, then idea handlers auto-discovered from src/ideas/<idea-id>/handlers.ts. */
+export const handlers = [...coreHandlers, ...ideaHandlers]

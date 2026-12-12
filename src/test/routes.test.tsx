@@ -1,65 +1,9 @@
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
-import { QueryClientProvider } from '@tanstack/react-query'
-import { TooltipProvider } from '@/components/ui/tooltip'
-import { server } from '@/mocks/server'
-import { resetDb, setDbStorageAdapter } from '@/mocks/db'
-import { MemoryStorage } from '@/mocks/db/storage'
-import { disableNetworkSimulationForTests } from '@/mocks/network'
-import { resetDemoClock } from '@/prototype/clock'
+import { describe, expect, it } from 'vitest'
+import { screen, waitFor } from '@testing-library/react'
 import { usePrototypeStore } from '@/prototype/store'
-import { getDefaultFlagState } from '@/prototype/flags'
-import { AppContent } from '@/App'
-import { createAppQueryClient } from '@/app/queryClient'
+import { renderRoute, setupMockApi } from './utils'
 
-beforeAll(() => {
-  const measure = HTMLElement.prototype.getBoundingClientRect
-  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
-    this: HTMLElement,
-  ) {
-    return this.classList.contains('recharts-responsive-container')
-      ? new DOMRect(0, 0, 640, 256)
-      : measure.call(this)
-  })
-  setDbStorageAdapter(new MemoryStorage())
-  disableNetworkSimulationForTests()
-  server.listen({ onUnhandledRequest: 'error' })
-})
-
-afterAll(() => {
-  vi.restoreAllMocks()
-  server.close()
-})
-
-beforeEach(async () => {
-  resetDemoClock()
-  disableNetworkSimulationForTests()
-  await resetDb()
-  usePrototypeStore.setState({
-    flags: getDefaultFlagState(),
-    presentationMode: false,
-    demoPanelOpen: false,
-    feedbackOpen: false,
-  })
-})
-
-afterEach(() => {
-  server.resetHandlers()
-})
-
-function renderRoute(initialEntry: string) {
-  const qc = createAppQueryClient()
-  return render(
-    <QueryClientProvider client={qc}>
-      <TooltipProvider>
-        <MemoryRouter initialEntries={[initialEntry]}>
-          <AppContent />
-        </MemoryRouter>
-      </TooltipProvider>
-    </QueryClientProvider>,
-  )
-}
+setupMockApi()
 
 describe('Every top-level route renders cleanly against the mock API', () => {
   const routeCases: { name: string; path: string; expectedText: RegExp }[] = [

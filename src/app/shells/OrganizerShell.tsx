@@ -39,6 +39,9 @@ import { PERSONAS } from '@/prototype/personas'
 import { formatDateRange } from '@/lib/time'
 import { getEventPhase } from '@/lib/event-phase'
 import { cn } from '@/lib/utils'
+import { getIdeaRoutes } from '@/ideas'
+import { IdeaMarker } from '@/ideas/IdeaRouteGate'
+import { isFlagEnabled } from '@/prototype/flags'
 
 interface NavItem {
   to: string
@@ -46,6 +49,8 @@ interface NavItem {
   icon: React.ComponentType<{ className?: string }>
   requiresSessionScan?: boolean
   requiresReservationsAddon?: boolean
+  /** Contributed by a feature-flagged idea (src/ideas/). */
+  idea?: boolean
 }
 
 interface NavGroup {
@@ -84,6 +89,8 @@ const NAV_GROUPS: NavGroup[] = [
   },
 ]
 
+const IDEA_NAV = getIdeaRoutes('organizer').filter((r) => r.nav)
+
 const PLAN_LABEL: Record<AccountRecord['plan'], string> = {
   starter: 'Starter plan',
   pro: 'Pro plan',
@@ -120,9 +127,20 @@ function SidebarNav({
   account?: AccountRecord
   onNavigate?: () => void
 }) {
+  const flags = usePrototypeStore((s) => s.flags)
+  const groups = NAV_GROUPS.map((group) => ({
+    ...group,
+    items: [
+      ...group.items,
+      ...IDEA_NAV.filter((r) => (r.nav?.group ?? 'Plan') === group.label && isFlagEnabled(flags, r.flagId)).map(
+        (r): NavItem => ({ to: r.path, label: r.nav!.label, icon: r.nav!.icon, idea: true }),
+      ),
+    ],
+  }))
+
   return (
     <nav aria-label="Event navigation" className="space-y-5">
-      {NAV_GROUPS.map((group) => (
+      {groups.map((group) => (
         <div key={group.label}>
           <div className="mb-1.5 px-3 text-[0.6875rem] font-semibold tracking-wider text-[#7A8394] uppercase">
             {group.label}
@@ -171,7 +189,8 @@ function SidebarNav({
                     {({ isActive }) => (
                       <>
                         <Icon className={cn('size-4 shrink-0', isActive ? 'text-primary' : 'text-[#6B7486]')} />
-                        <span>{item.label}</span>
+                        <span className="flex-1">{item.label}</span>
+                        {item.idea && <IdeaMarker />}
                       </>
                     )}
                   </NavLink>

@@ -11,6 +11,7 @@ import {
   Mail,
   MapPin,
   MessageSquareText,
+  Palette,
   Play,
   RotateCcw,
   type LucideIcon,
@@ -279,6 +280,9 @@ export function LauncherPage() {
               </Link>
               <Link to="/prototype/compare" className={tileClass}>
                 <ToolTile icon={Columns2} title="Compare" description="Baseline vs. idea, side by side." />
+              </Link>
+              <Link to="/prototype/design-system" className={tileClass}>
+                <ToolTile icon={Palette} title="Design system" description="Tokens, controls and states." />
               </Link>
               <Link to="/register/evt-dataops-2027" className={tileClass}>
                 <ToolTile

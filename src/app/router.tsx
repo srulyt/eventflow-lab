@@ -4,10 +4,13 @@ import { LoadingState } from '@/components/shared/StateViews'
 import { OrganizerShell } from './shells/OrganizerShell'
 import { PortalShell } from './shells/PortalShell'
 import { LauncherPage } from '@/prototype/LauncherPage'
+import { getIdeaRoutes } from '@/ideas'
+import { IdeaRouteGate } from '@/ideas/IdeaRouteGate'
 
 const OutboxPage = lazy(() => import('@/prototype/OutboxPage').then((m) => ({ default: m.OutboxPage })))
 const IdeasPage = lazy(() => import('@/prototype/IdeasPage').then((m) => ({ default: m.IdeasPage })))
 const FeedbackPage = lazy(() => import('@/prototype/FeedbackPage').then((m) => ({ default: m.FeedbackPage })))
+const DesignSystemPage = lazy(() => import('@/prototype/DesignSystemPage').then((m) => ({ default: m.DesignSystemPage })))
 const ComparePage = lazy(() => import('@/prototype/ComparePage').then((m) => ({ default: m.ComparePage })))
 const AccountHomePage = lazy(() => import('@/features/organizer/AccountHomePage').then((m) => ({ default: m.AccountHomePage })))
 const OrganizerOverviewPage = lazy(() => import('@/features/organizer/OverviewPage').then((m) => ({ default: m.OrganizerOverviewPage })))
@@ -30,6 +33,10 @@ const PortalMePage = lazy(() => import('@/features/portal/PortalMePage').then((m
 const PublicRegistrationPage = lazy(() => import('@/features/registration/PublicRegistrationPage').then((m) => ({ default: m.PublicRegistrationPage })))
 const StaffAppPage = lazy(() => import('@/features/staff/StaffAppPage').then((m) => ({ default: m.StaffAppPage })))
 
+const ORGANIZER_IDEA_ROUTES = getIdeaRoutes('organizer')
+const PORTAL_IDEA_ROUTES = getIdeaRoutes('portal')
+const STANDALONE_IDEA_ROUTES = getIdeaRoutes('standalone')
+
 export function AppRoutes() {
   return (
     <Suspense fallback={<div className="p-5"><LoadingState rows={4} label="Opening EventFlow screen" /></div>}>
@@ -40,6 +47,7 @@ export function AppRoutes() {
       <Route path="/prototype/ideas" element={<IdeasPage />} />
       <Route path="/prototype/feedback" element={<FeedbackPage />} />
       <Route path="/prototype/compare" element={<ComparePage />} />
+      <Route path="/prototype/design-system" element={<DesignSystemPage />} />
 
       {/* Organizer account home */}
       <Route path="/organizer/accounts/:accountId" element={<OrganizerShell />}>
@@ -59,6 +67,10 @@ export function AppRoutes() {
         <Route path="reports" element={<OrganizerReportsPage />} />
         <Route path="integrations" element={<OrganizerIntegrationsPage />} />
         <Route path="settings" element={<OrganizerSettingsPage />} />
+        {/* Screens contributed by feature-flagged ideas (src/ideas/<idea-id>/idea.ts) */}
+        {ORGANIZER_IDEA_ROUTES.map(({ path, component: Page, flagId, ideaTitle }) => (
+          <Route key={path} path={path} element={<IdeaRouteGate flagId={flagId} title={ideaTitle}><Page /></IdeaRouteGate>} />
+        ))}
       </Route>
 
       {/* Attendee Portal */}
@@ -70,7 +82,22 @@ export function AppRoutes() {
         <Route path="map" element={<PortalVenueMapPage />} />
         <Route path="announcements" element={<PortalAnnouncementsPage />} />
         <Route path="me" element={<PortalMePage />} />
+        {PORTAL_IDEA_ROUTES.map(({ path, component: Page, flagId, ideaTitle }) => (
+          <Route key={path} path={path} element={<IdeaRouteGate flagId={flagId} title={ideaTitle}><Page /></IdeaRouteGate>} />
+        ))}
       </Route>
+
+      {STANDALONE_IDEA_ROUTES.map(({ path, component: Page, flagId, ideaTitle }) => (
+        <Route
+          key={path}
+          path={path}
+          element={
+            <div className="mx-auto max-w-5xl px-4 py-6">
+              <IdeaRouteGate flagId={flagId} title={ideaTitle}><Page /></IdeaRouteGate>
+            </div>
+          }
+        />
+      ))}
 
       {/* Public Registration */}
       <Route path="/register/:eventId" element={<PublicRegistrationPage />} />

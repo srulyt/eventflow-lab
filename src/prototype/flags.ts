@@ -1,3 +1,5 @@
+import { IDEA_FLAGS } from '@/ideas'
+
 export type FlagValue = boolean | string
 
 export interface FlagDefinition {
@@ -11,37 +13,11 @@ export interface FlagDefinition {
   surfaces: { label: string; route: string; persona?: string }[]
 }
 
-export const FLAG_REGISTRY: Record<string, FlagDefinition> = {
-  'agenda-overlap-warning': {
-    id: 'agenda-overlap-warning',
-    name: 'My Agenda overlap warning',
-    description:
-      'Warns attendees in My Agenda when two or more starred sessions overlap in time (off by default in Dec 2026 baseline).',
-    type: 'variant',
-    defaultValue: 'off',
-    variants: [
-      { value: 'off', label: 'Off (Baseline)', description: 'Current Dec 2026 behavior: no overlap warning.' },
-      {
-        value: 'variant-a',
-        label: 'Variant A — Day banner',
-        description: 'Shows one summary banner at the top of each day listing overlapping sessions.',
-      },
-      {
-        value: 'variant-b',
-        label: 'Variant B — Card badges',
-        description: 'Shows an inline overlap badge directly on each clashing session card.',
-      },
-    ],
-    ideaId: 'agenda-overlap-warning',
-    surfaces: [
-      {
-        label: 'Attendee Portal › My Agenda (Day 1 has DO27-001 & DO27-003 clash)',
-        route: '/portal/evt-dataops-2027/agenda',
-        persona: 'attendee',
-      },
-    ],
-  },
-}
+/**
+ * Every flag belongs to an idea and is declared with `defineIdea()` in
+ * `src/ideas/<idea-id>/idea.ts` (always off by default). Ideas are discovered automatically.
+ */
+export const FLAG_REGISTRY: Record<string, FlagDefinition> = IDEA_FLAGS
 
 export type FlagState = Record<string, FlagValue>
 
@@ -58,6 +34,13 @@ export function isFlagEnabled(flags: FlagState, flagId: string): boolean {
   if (typeof val === 'boolean') return val
   if (typeof val === 'string') return val !== '' && val !== 'off' && val !== 'false'
   return false
+}
+
+/** First "on" value for a flag: `true`, or its first non-baseline variant. */
+export function getFlagOnValue(flagId: string): FlagValue {
+  const def = FLAG_REGISTRY[flagId]
+  if (def?.type === 'variant') return def.variants?.find((v) => v.value !== 'off')?.value ?? 'variant-a'
+  return true
 }
 
 export function serializeFlagsParam(flags: FlagState): string {

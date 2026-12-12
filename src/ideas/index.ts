@@ -1,36 +1,43 @@
-export interface IdeaMetadata {
-  id: string
+import type { FlagDefinition } from '@/prototype/flags'
+import type { IdeaMetadata, IdeaModule, IdeaRoute, IdeaShell } from './define'
+
+export { defineIdea } from './define'
+export type { IdeaMetadata, IdeaModule, IdeaRoute, IdeaShell, IdeaSurface, IdeaInput, IdeaVariant } from './define'
+
+/**
+ * UI-side idea registry. Every `src/ideas/<idea-id>/idea.ts` default export is discovered
+ * automatically — no manual registration needed. Mock handlers and seeds are discovered
+ * separately by `./handlers.ts` and `./seeds.ts` so UI code never imports the mock layer.
+ */
+const modules = import.meta.glob<IdeaModule>('./*/idea.ts', { eager: true, import: 'default' })
+
+const IDEA_MODULES: IdeaModule[] = Object.entries(modules)
+  .map(([path, mod]) => {
+    const folder = path.split('/')[1]
+    if (mod.idea.id !== folder) {
+      throw new Error(`Idea id "${mod.idea.id}" must match its folder name "src/ideas/${folder}/".`)
+    }
+    return mod
+  })
+  .sort((a, b) => a.idea.title.localeCompare(b.idea.title))
+
+export const IDEAS_REGISTRY: IdeaMetadata[] = IDEA_MODULES.map((m) => m.idea)
+
+export const IDEA_FLAGS: Record<string, FlagDefinition> = Object.fromEntries(
+  IDEA_MODULES.map((m) => [m.flag.id, m.flag]),
+)
+
+export interface RegisteredIdeaRoute extends IdeaRoute {
+  ideaId: string
   flagId: string
-  title: string
-  owner: string
-  status: 'Concept' | 'In Review' | 'Experiment'
-  problem: string
-  hypothesis: string
-  evidence: string
-  feedbackTags: string[]
-  surfaces: { label: string; route: string; persona?: 'organizer-enterprise' | 'attendee' | 'staff' | 'organizer-small' }[]
+  ideaTitle: string
 }
 
-export const IDEAS_REGISTRY: IdeaMetadata[] = [
-  {
-    id: 'agenda-overlap-warning',
-    flagId: 'agenda-overlap-warning',
-    title: 'My Agenda overlap warning',
-    owner: 'Attendee Experience PM',
-    status: 'Concept',
-    problem:
-      'Attendees frequently star overlapping sessions across tracks and do not notice double-booked slots until after exporting their calendar or walking between rooms.',
-    hypothesis:
-      'Surfacing time conflicts directly inside My Agenda helps attendees resolve clashes early without complicating the main session catalog.',
-    evidence:
-      'In a March 2025 usability study, 2 of 6 participants asked whether My Agenda warns about overlapping starred sessions.',
-    feedbackTags: ['agenda-overlap-warning', 'my-agenda', 'attendee-portal'],
-    surfaces: [
-      {
-        label: 'Attendee Portal › My Agenda (Day 1 has DO27-001 & DO27-003 clash)',
-        route: '/portal/evt-dataops-2027/agenda',
-        persona: 'attendee',
-      },
-    ],
-  },
-]
+/** All routes contributed by ideas for a shell (flag gating happens at render time). */
+export function getIdeaRoutes(shell: IdeaShell): RegisteredIdeaRoute[] {
+  return IDEAS_REGISTRY.flatMap((idea) =>
+    idea.routes
+      .filter((route) => route.shell === shell)
+      .map((route) => ({ ...route, ideaId: idea.id, flagId: idea.flagId, ideaTitle: idea.title })),
+  )
+}

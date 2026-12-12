@@ -6,8 +6,23 @@ import { useEventDetail } from '@/api/hooks'
 import { PERSONAS } from '@/prototype/personas'
 import { formatDateRange } from '@/lib/time'
 import { cn } from '@/lib/utils'
+import { getIdeaRoutes } from '@/ideas'
+import { IdeaMarker } from '@/ideas/IdeaRouteGate'
+import { isFlagEnabled } from '@/prototype/flags'
+import { usePrototypeStore } from '@/prototype/store'
 
-const PORTAL_NAV = [
+interface PortalNavItem {
+  to: string
+  label: string
+  shortLabel: string
+  icon: React.ComponentType<{ className?: string }>
+  end: boolean
+  idea?: boolean
+}
+
+const IDEA_NAV = getIdeaRoutes('portal').filter((r) => r.nav)
+
+const PORTAL_NAV: PortalNavItem[] = [
   { to: '', label: 'Event home', shortLabel: 'Home', icon: Home, end: true },
   { to: 'sessions', label: 'Sessions', shortLabel: 'Sessions', icon: Calendar, end: false },
   { to: 'agenda', label: 'My Agenda', shortLabel: 'Agenda', icon: CalendarCheck, end: false },
@@ -20,6 +35,18 @@ export function PortalShell() {
   const { data } = useEventDetail(eventId)
   const event = data?.event
   const attendee = PERSONAS.attendee
+  const flags = usePrototypeStore((s) => s.flags)
+  const navItems: PortalNavItem[] = [
+    ...PORTAL_NAV,
+    ...IDEA_NAV.filter((r) => isFlagEnabled(flags, r.flagId)).map((r) => ({
+      to: r.path,
+      label: r.nav!.label,
+      shortLabel: r.nav!.shortLabel ?? r.nav!.label,
+      icon: r.nav!.icon,
+      end: false,
+      idea: true,
+    })),
+  ]
 
   const cityShort = event?.city.split(',')[0] ?? ''
   const dateLabel = event ? formatDateRange(event.startDate, event.endDate) : ''
@@ -62,7 +89,7 @@ export function PortalShell() {
 
         <nav aria-label="Attendee portal navigation" className="hidden md:block">
           <div className="mx-auto flex max-w-5xl items-center gap-1 px-4 sm:px-6">
-            {PORTAL_NAV.map((item) => {
+            {navItems.map((item) => {
               const Icon = item.icon
               const target = item.to ? `/portal/${eventId}/${item.to}` : `/portal/${eventId}`
               return (
@@ -81,6 +108,7 @@ export function PortalShell() {
                 >
                   <Icon className="size-4" />
                   {item.label}
+                  {item.idea && <IdeaMarker />}
                 </NavLink>
               )
             })}
@@ -96,8 +124,8 @@ export function PortalShell() {
         aria-label="Mobile navigation"
         className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
       >
-        <div className="grid grid-cols-5">
-          {PORTAL_NAV.map((item) => {
+        <div className="grid" style={{ gridTemplateColumns: `repeat(${navItems.length}, minmax(0, 1fr))` }}>
+          {navItems.map((item) => {
             const Icon = item.icon
             const target = item.to ? `/portal/${eventId}/${item.to}` : `/portal/${eventId}`
             return (
