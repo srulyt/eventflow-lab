@@ -21,39 +21,39 @@
 - [x] Build typed API client and TanStack Query hooks in `src/api/`
 
 ## Milestone 3: Prototype Toolkit Core, Shells & P0 Screens
-- [ ] Build Prototype Zustand store (`src/prototype/store.ts`), URL query state sync (`src/prototype/url-state.ts`), feature flag registry (`src/prototype/flags.ts`)
-- [ ] Build Prototype Bar (violet accent, persona, clock, scenario, flags, Demo panel, Feedback, Copy link), Demo Panel (`Shift+D`), Presentation Mode (`Shift+P`), Launcher (`/`)
-- [ ] Build Organizer Shell (`src/app/shells/OrganizerShell.tsx`) with top bar, event switcher, left nav, plan-gated tooltips, and Account Home
-- [ ] Build Organizer Sessions screen (table, sorting on all columns incl. Interest, day/track filters, title-only search, 15-min subtitle & footnote, Add/Edit side sheet, CSV Import with validation preview, CSV Export, Draft/Scheduled/Published catalog state)
-- [ ] Build Attendee Portal Shell (`src/app/shells/PortalShell.tsx`, mobile-first 375px bottom tab bar + desktop nav)
-- [ ] Build Attendee Portal screens:
-  - [ ] Event home (branded hero, Now & Next during event hours, latest announcements, My QR modal)
-  - [ ] Sessions (title-only search, track/tags dropdowns, day chips, aria-live result count, star toggle)
-  - [ ] Session detail (chips, When/Where + venue map link, About, Speakers with initials avatars, side card with My Agenda toggle, single-session `.ics`, reminder toggle, reservation button/status)
-  - [ ] My Agenda (day chips, blue accent bar cards, `.ics` export, global reminders toggle, footnote)
-  - [ ] Venue map (zoomable multi-level SVG floor plan with room highlighting)
-  - [ ] Announcements (newest first, simulated web push opt-in) & Me (ticket + QR)
+- [x] Build Prototype Zustand store (`src/prototype/store.ts`), URL query state sync (`src/prototype/url-state.ts`), feature flag registry (`src/prototype/flags.ts`)
+- [x] Build Prototype Bar (violet accent, persona, clock, scenario, flags, Demo panel, Feedback, Copy link), Demo Panel (`Shift+D`), Presentation Mode (`Shift+P`), Launcher (`/`)
+- [x] Build Organizer Shell (`src/app/shells/OrganizerShell.tsx`) with top bar, event switcher, left nav, plan-gated tooltips, and Account Home
+- [x] Build Organizer Sessions screen (table, sorting on all columns incl. Interest, day/track filters, title-only search, 15-min subtitle & footnote, Add/Edit side sheet, CSV Import with validation preview, CSV Export, Draft/Scheduled/Published catalog state)
+- [x] Build Attendee Portal Shell (`src/app/shells/PortalShell.tsx`, mobile-first 375px bottom tab bar + desktop nav)
+- [x] Build Attendee Portal screens:
+  - [x] Event home (branded hero, Now & Next during event hours, latest announcements, My QR modal)
+  - [x] Sessions (title-only search, track/tags dropdowns, day chips, aria-live result count, star toggle)
+  - [x] Session detail (chips, When/Where + venue map link, About, Speakers with initials avatars, side card with My Agenda toggle, single-session `.ics`, reminder toggle, reservation button/status)
+  - [x] My Agenda (day chips, blue accent bar cards, `.ics` export, global reminders toggle, footnote)
+  - [x] Venue map (zoomable multi-level SVG floor plan with room highlighting)
+  - [x] Announcements (newest first, simulated web push opt-in) & Me (ticket + QR)
 
 ## Milestone 4: P1 Organizer, Staff, Public Registration & Prototype Features
-- [ ] Build Organizer Overview (KPI cards, registrations-over-time Recharts chart, ticket-type breakdown, recent registrations, catalog status)
-- [ ] Build Organizer Registrations (paged searchable table, filters, CSV export, attendee drawer with resend confirmation/cancel/refund, tabs: Ticket types, Discount codes, Ticket waitlist with Offer ticket, Registration form with conditional question)
-- [ ] Build Organizer Reservations (add-on screen: sessions requiring reservation, reserved/capacity/remaining, attendee list, no waitlist)
-- [ ] Build Organizer Announcements (compose email/web push, send now/schedule, sent history)
-- [ ] Build Organizer Session Scan (devices v6.4, room assignments, overnight processing banner, no live occupancy)
-- [ ] Build Staff App (`/staff`, phone frame on desktop, staff code sign-in, Home, Check-in + simulated Print badge, Session Scan + Web Audio confirmation tone + duplicate scans, Offline toggle + queued batch sync)
-- [ ] Build Organizer Reports: Session Attendance (HealthTech 2026 & post-event DataOps, uncapped utilization %, filters, CSV export), Registrations report, Payouts report (separate vs combined fees split at 1 Oct 2026)
-- [ ] Build Public Registration (`/register/:eventId`: multi-step wizard, conditional dietary question, discount code, Test mode payment, confirmation with QR + `.ics`, Join waitlist for sold-out tickets)
-- [ ] Implement all 9 Scenarios (`src/mocks/scenarios/`)
-- [ ] Build Outbox (`/prototype/outbox`) + simulated portal push notification toasts
-- [ ] Build Ideas registry, `agenda-overlap-warning` example idea (Variant A banner / Variant B card badges), and Ideas page (`/prototype/ideas`)
-- [ ] Build Feedback sheet, Feedback page (`/prototype/feedback`) with filters, Markdown/CSV/JSON export, clipboard copy, optional GitHub issue link
+- [x] Build Organizer Overview (KPI cards, registrations-over-time Recharts chart, ticket-type breakdown, recent registrations, catalog status)
+- [x] Build Organizer Registrations (paged searchable table, filters, CSV export, attendee drawer with resend confirmation/cancel/refund, tabs: Ticket types, Discount codes, Ticket waitlist with Offer ticket, Registration form with conditional question)
+- [x] Build Organizer Reservations (add-on screen: sessions requiring reservation, reserved/capacity/remaining, attendee list, no waitlist)
+- [x] Build Organizer Announcements (compose email/web push, send now/schedule, sent history)
+- [x] Build Organizer Session Scan (devices v6.4, room assignments, overnight processing banner, no live occupancy)
+- [x] Build Staff App (`/staff`, phone frame on desktop, staff code sign-in, Home, Check-in + simulated Print badge, Session Scan + Web Audio confirmation tone + duplicate scans, Offline toggle + queued batch sync)
+- [x] Build Organizer Reports: Session Attendance (HealthTech 2026 & post-event DataOps, uncapped utilization %, filters, CSV export), Registrations report, Payouts report (separate vs combined fees split at 1 Oct 2026)
+- [x] Build Public Registration (`/register/:eventId`: multi-step wizard, conditional dietary question, discount code, Test mode payment, confirmation with QR + `.ics`, Join waitlist for sold-out tickets)
+- [x] Implement all 9 Scenarios (`src/mocks/scenarios/`)
+- [x] Build Outbox (`/prototype/outbox`) + simulated portal push notification toasts
+- [x] Build Ideas registry, `agenda-overlap-warning` example idea (Variant A banner / Variant B card badges), and Ideas page (`/prototype/ideas`)
+- [x] Build Feedback sheet, Feedback page (`/prototype/feedback`) with filters, Markdown/CSV/JSON export, clipboard copy, optional GitHub issue link
 
 ## Milestone 5: P2 Screens, Compare View, Feedback Pins & Repo Extras
-- [ ] Build Organizer Check-in & badges (checked-in vs registered, search-and-check-in, recent check-ins, badge preview + printer status)
-- [ ] Build Organizer Integrations (Salesforce, HubSpot property mapping, Zoom, Teams, Stripe test mode, `ef_demo_` REST API keys create/revoke, webhooks list)
-- [ ] Build Organizer Settings (event details & timezone, email sender name, portal branding accent/logo, team members, read-only plan & add-ons)
-- [ ] Build Compare view (`/prototype/compare`) with dual side-by-side iframes under two flag sets
-- [ ] Build optional numbered Feedback Pins overlay
+- [x] Build Organizer Check-in & badges (checked-in vs registered, search-and-check-in, recent check-ins, badge preview + printer status)
+- [x] Build Organizer Integrations (Salesforce, HubSpot property mapping, Zoom, Teams, Stripe test mode, `ef_demo_` REST API keys create/revoke, webhooks list)
+- [x] Build Organizer Settings (event details & timezone, email sender name, portal branding accent/logo, team members, read-only plan & add-ons)
+- [x] Build Compare view (`/prototype/compare`) with dual side-by-side iframes under two flag sets
+- [x] Build optional numbered Feedback Pins overlay
 - [ ] Write repo extras: `.github/copilot-instructions.md`, `.github/prompts/new-idea.prompt.md`, `.devcontainer/devcontainer.json`, `.github/workflows/ci.yml`, `.github/workflows/deploy.yml`, `README.md`
 
 ## Milestone 6: Testing, Sub-path Build & Visual Verification
