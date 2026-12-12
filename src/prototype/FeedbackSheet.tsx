@@ -1,12 +1,21 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { MapPin, MessageSquarePlus } from 'lucide-react'
+import {
+  Bug,
+  CircleHelp,
+  Lightbulb,
+  MapPin,
+  MessageSquarePlus,
+  SmilePlus,
+  X,
+  type LucideIcon,
+} from 'lucide-react'
 import { toast } from 'sonner'
 import {
   Sheet,
+  SheetClose,
   SheetContent,
   SheetDescription,
-  SheetFooter,
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet'
@@ -14,14 +23,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Label } from '@/components/ui/label'
-import { Badge } from '@/components/ui/badge'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import {
   type FeedbackType,
   type HelpfulnessAnswer,
@@ -31,6 +33,22 @@ import { PERSONAS } from './personas'
 import { SCENARIOS } from '@/mocks/scenarios'
 import { isFlagEnabled } from './flags'
 import { formatEventDateTimeFull } from '@/lib/time'
+
+const TYPE_OPTIONS: { value: FeedbackType; label: string; icon: LucideIcon }[] = [
+  { value: 'reaction', label: 'Reaction', icon: SmilePlus },
+  { value: 'idea', label: 'Idea', icon: Lightbulb },
+  { value: 'question', label: 'Question', icon: CircleHelp },
+  { value: 'bug', label: 'Bug', icon: Bug },
+]
+
+const HELP_OPTIONS = [
+  { value: 'yes', label: 'Yes' },
+  { value: 'no', label: 'No' },
+  { value: 'not_sure', label: 'Not sure' },
+] as const
+
+const chipItem =
+  'rounded-lg border border-slate-200 bg-white text-slate-800 hover:bg-violet-50 data-[state=on]:border-violet-600 data-[state=on]:bg-violet-600 data-[state=on]:text-white'
 
 export function FeedbackSheet() {
   const location = useLocation()
@@ -89,145 +107,176 @@ export function FeedbackSheet() {
     toast.success('Feedback saved with captured prototype context')
   }
 
+  const contextRows: { label: string; value: React.ReactNode }[] = [
+    { label: 'Route', value: <code className="font-mono">{location.pathname}</code> },
+    { label: 'Persona', value: `${PERSONAS[personaId].name} (${PERSONAS[personaId].shortLabel})` },
+    { label: 'Event', value: eventId },
+    { label: 'Scenario', value: SCENARIOS[scenarioId].name },
+    { label: 'Clock', value: formatEventDateTimeFull(clockIso, 'America/Chicago') },
+    { label: 'Flags', value: activeFlagIds.length > 0 ? activeFlagIds.join(', ') : 'None (baseline)' },
+  ]
+
   return (
     <Sheet open={feedbackOpen} onOpenChange={setFeedbackOpen}>
-      <SheetContent side="right" className="w-full sm:max-w-md overflow-y-auto border-l-2 border-violet-500 p-0">
-        <SheetHeader className="bg-violet-950 px-5 py-4 text-violet-50">
-          <div className="flex items-center justify-between">
-            <Badge className="bg-violet-600 text-white border-0 text-[10px] uppercase">
-              Prototype Feedback
-            </Badge>
-            <Link
-              to="/prototype/feedback"
-              onClick={() => setFeedbackOpen(false)}
-              className="text-xs text-violet-200 hover:text-white underline"
-            >
-              View all ({feedbackEntries.length})
-            </Link>
+      <SheetContent
+        side="right"
+        showCloseButton={false}
+        className="w-full gap-0 border-l border-violet-300 bg-[#FBFAFD] p-0 sm:max-w-md"
+      >
+        <SheetHeader className="shrink-0 gap-1 bg-[#24123F] px-5 py-4 text-violet-50">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[0.6875rem] font-semibold tracking-wide text-violet-300 uppercase">
+              Prototype feedback
+            </span>
+            <div className="flex items-center gap-1">
+              <Link
+                to="/prototype/feedback"
+                onClick={() => setFeedbackOpen(false)}
+                className="rounded px-1.5 py-0.5 text-xs text-violet-200 underline-offset-2 hover:text-white hover:underline focus-visible:ring-2 focus-visible:ring-violet-300 focus-visible:outline-none"
+              >
+                View all ({feedbackEntries.length})
+              </Link>
+              <SheetClose asChild>
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label="Close feedback"
+                  className="text-violet-200 hover:bg-white/10 hover:text-white"
+                >
+                  <X />
+                </Button>
+              </SheetClose>
+            </div>
           </div>
-          <SheetTitle className="text-white text-base mt-1 flex items-center gap-1.5">
-            <MessageSquarePlus className="h-4 w-4" />
+          <SheetTitle className="flex items-center gap-2 text-lg font-semibold text-white">
+            <MessageSquarePlus className="size-4.5" />
             Capture feedback
           </SheetTitle>
-          <SheetDescription className="text-violet-200 text-xs">
+          <SheetDescription className="text-[0.8125rem] text-violet-200">
             Automatically attaches route, persona, event, demo clock, scenario, and active flags.
           </SheetDescription>
         </SheetHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4 p-5">
-          {/* Optional pin */}
-          <div className="flex items-center justify-between rounded-md border border-violet-200 bg-violet-50/70 px-3 py-2">
-            <div className="text-xs text-violet-900">
-              {pendingPin
-                ? `Pinned at (${Math.round(pendingPin.xPct)}%, ${Math.round(pendingPin.yPct)}%)`
-                : 'Optionally drop a numbered pin on the screen'}
+        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+          <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-5">
+            <div className="space-y-2">
+              <Label id="fb-type-label">What kind of feedback?</Label>
+              <ToggleGroup
+                type="single"
+                value={type}
+                onValueChange={(v) => v && setType(v as FeedbackType)}
+                aria-labelledby="fb-type-label"
+                spacing={1.5}
+                className="grid w-full grid-cols-4"
+              >
+                {TYPE_OPTIONS.map((o) => (
+                  <ToggleGroupItem
+                    key={o.value}
+                    value={o.value}
+                    className={`${chipItem} h-auto flex-col gap-1 py-2.5 text-xs`}
+                  >
+                    <o.icon className="size-4" />
+                    {o.label}
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
             </div>
-            {pendingPin ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="xs"
-                onClick={() => setPendingPin(null)}
+
+            <div className="space-y-1.5">
+              <Label htmlFor="fb-comment">Comment</Label>
+              <Textarea
+                id="fb-comment"
+                required
+                rows={5}
+                className="bg-white"
+                value={comment}
+                onChange={(e) => setComment(e.target.value)}
+                placeholder="What stood out? What felt confusing or useful?"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label id="fb-help-label">Would this help you? (optional)</Label>
+              <ToggleGroup
+                type="single"
+                value={wouldHelp}
+                onValueChange={(v) => setWouldHelp((v || '') as HelpfulnessAnswer)}
+                aria-labelledby="fb-help-label"
+                spacing={1.5}
+                className="grid w-full grid-cols-3"
               >
-                Clear pin
-              </Button>
-            ) : (
-              <Button
-                type="button"
-                variant="outline"
-                size="xs"
-                className="border-violet-300 text-violet-800"
-                onClick={() => {
-                  setFeedbackOpen(false)
-                  setPinMode(true)
-                  toast.info('Click anywhere on the screen to drop a feedback pin')
-                }}
-              >
-                <MapPin className="h-3.5 w-3.5 mr-1" />
-                Drop pin
-              </Button>
-            )}
-          </div>
+                {HELP_OPTIONS.map((opt) => (
+                  <ToggleGroupItem key={opt.value} value={opt.value} className={`${chipItem} h-9 text-sm`}>
+                    {opt.label}
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
+            </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="fb-type">Feedback type</Label>
-            <Select value={type} onValueChange={(v) => setType(v as FeedbackType)}>
-              <SelectTrigger id="fb-type">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="reaction">Reaction</SelectItem>
-                <SelectItem value="idea">Idea</SelectItem>
-                <SelectItem value="question">Question</SelectItem>
-                <SelectItem value="bug">Bug in the prototype</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="fb-comment">Comment</Label>
-            <Textarea
-              id="fb-comment"
-              required
-              rows={4}
-              value={comment}
-              onChange={(e) => setComment(e.target.value)}
-              placeholder="What stood out? What felt confusing or useful?"
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <Label>Would this help you? (optional)</Label>
-            <div className="grid grid-cols-3 gap-2">
-              {(
-                [
-                  { value: 'yes', label: 'Yes' },
-                  { value: 'no', label: 'No' },
-                  { value: 'not_sure', label: 'Not sure' },
-                ] as const
-              ).map((opt) => (
-                <Button
-                  key={opt.value}
-                  type="button"
-                  size="sm"
-                  variant={wouldHelp === opt.value ? 'default' : 'outline'}
-                  className={wouldHelp === opt.value ? 'bg-violet-600 hover:bg-violet-700' : ''}
-                  onClick={() => setWouldHelp((cur) => (cur === opt.value ? '' : opt.value))}
-                >
-                  {opt.label}
+            {/* Optional pin */}
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-violet-200 bg-violet-50/70 px-3.5 py-3">
+              <div className="flex items-center gap-2.5 text-[0.8125rem] text-violet-950">
+                <MapPin aria-hidden="true" className="size-4 shrink-0 text-violet-600" />
+                {pendingPin
+                  ? `Pinned at (${Math.round(pendingPin.xPct)}%, ${Math.round(pendingPin.yPct)}%)`
+                  : 'Optionally drop a numbered pin on the screen'}
+              </div>
+              {pendingPin ? (
+                <Button type="button" variant="ghost" size="sm" onClick={() => setPendingPin(null)}>
+                  Clear pin
                 </Button>
-              ))}
+              ) : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="shrink-0 border-violet-300 bg-white text-violet-800 hover:bg-violet-50"
+                  onClick={() => {
+                    setFeedbackOpen(false)
+                    setPinMode(true)
+                    toast.info('Click anywhere on the screen to drop a feedback pin')
+                  }}
+                >
+                  <MapPin />
+                  Drop pin
+                </Button>
+              )}
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="fb-name">Your name (remembered between entries)</Label>
+              <Input
+                id="fb-name"
+                className="bg-white"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="e.g. Alex Rivera"
+              />
+            </div>
+
+            <div className="rounded-xl border border-slate-200 bg-white p-3.5">
+              <div className="mb-2 text-[0.6875rem] font-semibold tracking-wide text-slate-500 uppercase">
+                Auto-captured context
+              </div>
+              <dl className="space-y-1 text-xs">
+                {contextRows.map((r) => (
+                  <div key={r.label} className="grid grid-cols-[4.5rem_1fr] gap-2">
+                    <dt className="text-slate-500">{r.label}</dt>
+                    <dd className="min-w-0 break-words text-slate-800">{r.value}</dd>
+                  </div>
+                ))}
+              </dl>
             </div>
           </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="fb-name">Your name (remembered between entries)</Label>
-            <Input
-              id="fb-name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Alex Rivera"
-            />
-          </div>
-
-          {/* Captured context preview */}
-          <div className="rounded-md border border-neutral-200 bg-neutral-50 p-3 text-[11px] text-neutral-600 space-y-1">
-            <div className="font-semibold text-neutral-800">Auto-captured context</div>
-            <div>Route: <code className="font-mono">{location.pathname}</code></div>
-            <div>Persona: {PERSONAS[personaId].name} ({PERSONAS[personaId].shortLabel})</div>
-            <div>Event: {eventId} · Scenario: {SCENARIOS[scenarioId].name}</div>
-            <div>Clock: {formatEventDateTimeFull(clockIso, 'America/Chicago')}</div>
-            <div>Flags: {activeFlagIds.length > 0 ? activeFlagIds.join(', ') : 'None (baseline)'}</div>
-          </div>
-
-          <SheetFooter>
+          <div className="flex shrink-0 justify-end gap-2 border-t border-violet-100 bg-white px-5 py-3.5">
             <Button type="button" variant="outline" onClick={() => setFeedbackOpen(false)}>
               Cancel
             </Button>
-            <Button type="submit" className="bg-violet-600 hover:bg-violet-700 text-white">
+            <Button type="submit" className="bg-violet-600 text-white hover:bg-violet-700">
               Save feedback
             </Button>
-          </SheetFooter>
+          </div>
         </form>
       </SheetContent>
     </Sheet>
@@ -262,12 +311,13 @@ export function FeedbackPinOverlay() {
             key={entry.id}
             type="button"
             title={`#${entry.pin.number} (${entry.reviewerName}): ${entry.comment}`}
+            aria-label={`Feedback pin ${entry.pin.number} by ${entry.reviewerName}`}
             onClick={() => toast(`Pin #${entry.pin!.number} — ${entry.reviewerName}`, { description: entry.comment })}
             style={{
               left: `${entry.pin.xPct}%`,
               top: `${entry.pin.yPct}%`,
             }}
-            className="fixed z-40 -translate-x-1/2 -translate-y-1/2 flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-violet-600 text-xs font-bold text-white shadow-md hover:scale-110 transition"
+            className="fixed z-40 flex size-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white bg-violet-600 text-xs font-bold text-white shadow-pop transition hover:scale-110 focus-visible:ring-2 focus-visible:ring-violet-300 focus-visible:outline-none"
           >
             {entry.pin.number}
           </button>
@@ -297,9 +347,10 @@ export function FeedbackPinOverlay() {
               setFeedbackOpen(true)
             }
           }}
-          className="fixed inset-0 z-50 cursor-crosshair bg-violet-950/15 backdrop-blur-[1px] flex items-start justify-center pt-14"
+          className="fixed inset-0 z-50 flex cursor-crosshair items-start justify-center bg-violet-950/15 pt-14 backdrop-blur-[1px] focus-visible:outline-none"
         >
-          <div className="rounded-full bg-violet-900 px-4 py-1.5 text-xs font-medium text-white shadow-lg">
+          <div className="flex items-center gap-2 rounded-full bg-[#24123F] px-4 py-2 text-xs font-medium text-white shadow-pop">
+            <MapPin className="size-3.5 text-violet-300" />
             Click to drop a pin, press Enter to pin the center, or press Esc to cancel.
           </div>
         </div>

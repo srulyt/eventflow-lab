@@ -4,11 +4,11 @@ import { LoadingState } from '@/components/shared/StateViews'
 import { OrganizerShell } from './shells/OrganizerShell'
 import { PortalShell } from './shells/PortalShell'
 import { LauncherPage } from '@/prototype/LauncherPage'
-import { OutboxPage } from '@/prototype/OutboxPage'
-import { IdeasPage } from '@/prototype/IdeasPage'
-import { FeedbackPage } from '@/prototype/FeedbackPage'
-import { ComparePage } from '@/prototype/ComparePage'
 
+const OutboxPage = lazy(() => import('@/prototype/OutboxPage').then((m) => ({ default: m.OutboxPage })))
+const IdeasPage = lazy(() => import('@/prototype/IdeasPage').then((m) => ({ default: m.IdeasPage })))
+const FeedbackPage = lazy(() => import('@/prototype/FeedbackPage').then((m) => ({ default: m.FeedbackPage })))
+const ComparePage = lazy(() => import('@/prototype/ComparePage').then((m) => ({ default: m.ComparePage })))
 const AccountHomePage = lazy(() => import('@/features/organizer/AccountHomePage').then((m) => ({ default: m.AccountHomePage })))
 const OrganizerOverviewPage = lazy(() => import('@/features/organizer/OverviewPage').then((m) => ({ default: m.OrganizerOverviewPage })))
 const OrganizerRegistrationsPage = lazy(() => import('@/features/organizer/RegistrationsPage').then((m) => ({ default: m.OrganizerRegistrationsPage })))

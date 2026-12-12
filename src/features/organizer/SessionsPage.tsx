@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { Fragment, useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import {
   flexRender,
@@ -9,21 +9,30 @@ import {
   type SortingState,
 } from '@tanstack/react-table'
 import {
+  ArrowDown,
+  ArrowUp,
   ArrowUpDown,
+  BellRing,
+  CalendarClock,
+  CircleAlert,
+  CircleCheck,
   Download,
+  FilePenLine,
+  FileSpreadsheet,
   Pencil,
   Plus,
   Search,
   Star,
   Upload,
+  X,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Badge } from '@/components/ui/badge'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Switch } from '@/components/ui/switch'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import {
   Select,
   SelectContent,
@@ -56,6 +65,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { EmptyState, ErrorState, LoadingState } from '@/components/shared/StateViews'
+import { PageHeader, StatusPill, TrackBadge, TrackDot } from '@/components/shared/Page'
 import {
   useCreateSession,
   useEventDetail,
@@ -77,6 +87,8 @@ import {
   minutesSince15MinTick,
 } from '@/lib/time'
 import { downloadCsv, parseCsv } from '@/lib/csv'
+import { formatNumber } from '@/lib/format'
+import { cn } from '@/lib/utils'
 import { usePrototypeStore } from '@/prototype/store'
 
 interface SessionFormState {
@@ -411,53 +423,30 @@ export function OrganizerSessionsPage() {
     () => [
       {
         accessorKey: 'startTime',
-        header: ({ column }) => (
-          <button
-            type="button"
-            className="inline-flex items-center gap-1 font-medium hover:text-neutral-950"
-            onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}
-          >
-            Time
-            <ArrowUpDown className="h-3.5 w-3.5 text-neutral-400" />
-          </button>
-        ),
+        header: ({ column }) => <SortHeader column={column} label="Time" />,
         cell: ({ row }) => (
           <div className="whitespace-nowrap">
-            <div className="text-xs font-medium text-neutral-900 tabular-nums">
+            <div className="tabular text-sm font-semibold text-foreground">
               {formatEventTimeRange(row.original.startTime, row.original.endTime, timeZone)}
             </div>
-            <div className="text-[11px] text-neutral-500">
-              {formatEventDayShort(row.original.startTime, timeZone)}
-            </div>
+            <div className="text-xs text-muted-foreground">{formatEventDayShort(row.original.startTime, timeZone)}</div>
           </div>
         ),
       },
       {
         accessorKey: 'title',
-        header: ({ column }) => (
-          <button
-            type="button"
-            className="inline-flex items-center gap-1 font-medium hover:text-neutral-950"
-            onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}
-          >
-            Session
-            <ArrowUpDown className="h-3.5 w-3.5 text-neutral-400" />
-          </button>
-        ),
+        header: ({ column }) => <SortHeader column={column} label="Session" />,
         cell: ({ row }) => (
-          <div className="max-w-sm">
-            <div className="font-medium text-neutral-900">{row.original.title}</div>
-            <div className="flex items-center gap-1.5 text-xs text-neutral-500 mt-0.5">
+          <div className="max-w-md min-w-64 whitespace-normal">
+            <div className="leading-snug font-medium text-foreground">{row.original.title}</div>
+            <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground">
               <span>{row.original.format}</span>
-              <span>·</span>
+              <span aria-hidden="true">·</span>
               <span>{row.original.level}</span>
               {row.original.reservationRequired && (
-                <>
-                  <span>·</span>
-                  <span className="text-[#1D4ED8] font-medium">
-                    Reservation ({row.original.reservedCount}/{row.original.roomCapacity})
-                  </span>
-                </>
+                <StatusPill tone="info" dot={false} className="ml-1 px-2 py-0 text-[0.6875rem]">
+                  Reservation {row.original.reservedCount}/{row.original.roomCapacity}
+                </StatusPill>
               )}
             </div>
           </div>
@@ -465,94 +454,66 @@ export function OrganizerSessionsPage() {
       },
       {
         accessorKey: 'track',
-        header: ({ column }) => (
-          <button
-            type="button"
-            className="inline-flex items-center gap-1 font-medium hover:text-neutral-950"
-            onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}
-          >
-            Track
-            <ArrowUpDown className="h-3.5 w-3.5 text-neutral-400" />
-          </button>
-        ),
-        cell: ({ row }) => (
-          <Badge variant="secondary" className="font-normal bg-neutral-100 text-neutral-700">
-            {row.original.track}
-          </Badge>
-        ),
+        header: ({ column }) => <SortHeader column={column} label="Track" />,
+        cell: ({ row }) => <TrackBadge track={row.original.track} tracks={event?.tracks} />,
       },
       {
         accessorKey: 'roomName',
-        header: ({ column }) => (
-          <button
-            type="button"
-            className="inline-flex items-center gap-1 font-medium hover:text-neutral-950"
-            onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}
-          >
-            Room
-            <ArrowUpDown className="h-3.5 w-3.5 text-neutral-400" />
-          </button>
-        ),
+        header: ({ column }) => <SortHeader column={column} label="Room" />,
         cell: ({ row }) => (
-          <div className="whitespace-nowrap text-sm text-neutral-700">
-            {row.original.roomName}{' '}
-            <span className="text-xs text-neutral-400">({row.original.roomLevel})</span>
+          <div className="whitespace-nowrap">
+            <div className="text-sm text-foreground">{row.original.roomName}</div>
+            <div className="text-xs text-muted-foreground">{row.original.roomLevel}</div>
           </div>
         ),
       },
       {
         accessorKey: 'roomCapacity',
-        header: ({ column }) => (
-          <div className="text-right">
-            <button
-              type="button"
-              className="inline-flex items-center gap-1 font-medium hover:text-neutral-950"
-              onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}
-            >
-              Capacity
-              <ArrowUpDown className="h-3.5 w-3.5 text-neutral-400" />
-            </button>
-          </div>
-        ),
+        sortUndefined: 'last',
+        header: ({ column }) => <SortHeader column={column} label="Capacity" align="right" />,
         cell: ({ row }) => (
-          <div className="text-right tabular-nums text-sm text-neutral-700">
-            {row.original.roomCapacity ?? '—'}
+          <div className="tabular text-right text-sm text-[#3B4455]">
+            {row.original.roomCapacity !== null ? formatNumber(row.original.roomCapacity) : '—'}
           </div>
         ),
       },
       {
         accessorKey: 'interestStars',
         header: ({ column }) => (
-          <div className="text-right">
-            <button
-              type="button"
-              className="inline-flex items-center gap-1 font-medium hover:text-neutral-950"
-              onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}
-            >
-              <span>Interest</span>
-              <Star className="h-3.5 w-3.5 fill-[#2563EB] text-[#2563EB]" />
-              <ArrowUpDown className="h-3.5 w-3.5 text-neutral-400" />
-            </button>
-          </div>
+          <SortHeader
+            column={column}
+            align="right"
+            label={
+              <span className="inline-flex items-center gap-1">
+                Interest
+                <Star className="size-3.5 fill-primary text-primary" aria-label="stars" />
+              </span>
+            }
+          />
         ),
         cell: ({ row }) => (
-          <div className="text-right tabular-nums text-sm font-semibold text-neutral-900">
-            {row.original.interestStars}
+          <div className="tabular text-right text-sm font-semibold text-foreground">
+            {formatNumber(row.original.interestStars)}
           </div>
         ),
       },
       {
         id: 'actions',
+        enableSorting: false,
         header: () => <div className="text-right">Actions</div>,
         cell: ({ row }) => (
           <div className="text-right">
             <Button
               variant="ghost"
-              size="xs"
-              onClick={() => openEditSheet(row.original)}
+              size="sm"
+              className="text-primary hover:bg-accent hover:text-primary-hover"
+              onClick={(e) => {
+                e.stopPropagation()
+                openEditSheet(row.original)
+              }}
               aria-label={`Edit ${row.original.title}`}
             >
-              <Pencil className="h-3.5 w-3.5 mr-1" />
+              <Pencil />
               Edit
             </Button>
           </div>
@@ -560,7 +521,7 @@ export function OrganizerSessionsPage() {
       },
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [timeZone],
+    [timeZone, event?.tracks],
   )
 
   const table = useReactTable({
@@ -572,422 +533,541 @@ export function OrganizerSessionsPage() {
     getSortedRowModel: getSortedRowModel(),
   })
 
+  const dayCounts = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const s of allSessions ?? []) {
+      const key = formatEventDayKey(s.startTime, timeZone)
+      counts.set(key, (counts.get(key) ?? 0) + 1)
+    }
+    return counts
+  }, [allSessions, timeZone])
+
+  const visibleDayCounts = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const s of sessions ?? []) {
+      const key = formatEventDayKey(s.startTime, timeZone)
+      counts.set(key, (counts.get(key) ?? 0) + 1)
+    }
+    return counts
+  }, [sessions, timeZone])
+
   const minsAgo = minutesSince15MinTick(clockIso)
   const subtitleDay =
-    dayFilter !== 'all'
-      ? formatEventDayLong(localToUtcIso(dayFilter, '12:00', timeZone), timeZone)
-      : 'All days'
+    dayFilter !== 'all' ? formatEventDayLong(localToUtcIso(dayFilter, '12:00', timeZone), timeZone) : 'All days'
+  const groupByDay = sorting[0]?.id === 'startTime'
+  const hasFilters = searchQuery.trim() !== '' || trackFilter !== 'all' || dayFilter !== 'all'
 
   if (eventLoading) return <LoadingState rows={8} label="Loading sessions" />
 
+  const catalogStatusLabel =
+    event?.catalogStatus === 'published'
+      ? 'Published'
+      : event?.catalogStatus === 'scheduled'
+        ? 'Scheduled to publish'
+        : 'Draft'
+
+  let previousDay = ''
+
   return (
-    <div className="space-y-4">
-      {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-2xl font-semibold text-neutral-950">Sessions</h1>
-            {event && (
-              <Badge
-                variant={event.catalogStatus === 'published' ? 'secondary' : 'outline'}
-                className={
-                  event.catalogStatus === 'published'
-                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                    : event.catalogStatus === 'scheduled'
-                      ? 'bg-blue-50 text-[#1D4ED8] border-blue-200'
-                      : 'text-neutral-600'
-                }
-              >
-                {event.catalogStatus === 'published'
-                  ? 'Published'
-                  : event.catalogStatus === 'scheduled'
-                    ? 'Scheduled to publish'
-                    : 'Draft'}
-              </Badge>
-            )}
-          </div>
-          <p className="mt-1 text-sm text-neutral-600">
-            {subtitleDay} | Interest updated {minsAgo === 0 ? 'just now' : `${minsAgo} min ago`}
-            {event?.catalogStatus === 'scheduled' && event.catalogPublishedAt && (
-              <span className="ml-2 text-neutral-500">
-                · Opens {formatEventDateTimeFull(event.catalogPublishedAt, timeZone)}
-              </span>
-            )}
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {event && event.catalogStatus !== 'published' && (
-            <Button
-              variant="outline"
-              size="sm"
-              className="border-emerald-300 text-emerald-800 hover:bg-emerald-50"
-              disabled={updateEvent.isPending}
-              onClick={() => void handlePublishCatalog()}
+    <div>
+      <PageHeader
+        eyebrow={event?.name}
+        title="Sessions"
+        titleAdornment={
+          event && (
+            <StatusPill
+              tone={
+                event.catalogStatus === 'published' ? 'success' : event.catalogStatus === 'scheduled' ? 'info' : 'warning'
+              }
             >
-              Publish catalog
+              {catalogStatusLabel}
+            </StatusPill>
+          )
+        }
+        description={
+          <>
+            {subtitleDay} | Interest updated {minsAgo === 0 ? 'just now' : `${minsAgo} min ago`}
+          </>
+        }
+        actions={
+          <>
+            <Button variant="outline" onClick={handleExportCsv}>
+              <Download />
+              Export CSV
             </Button>
+            <Button variant="outline" onClick={() => setImportOpen(true)}>
+              <Upload />
+              Import CSV
+            </Button>
+            <Button onClick={openAddSheet}>
+              <Plus />
+              Add session
+            </Button>
+          </>
+        }
+      />
+
+      {event && event.catalogStatus !== 'published' && (
+        <div
+          className={cn(
+            'mb-5 flex flex-col gap-4 rounded-xl border px-5 py-4 sm:flex-row sm:items-center',
+            event.catalogStatus === 'scheduled' ? 'border-[#C9D9FB] bg-info-soft/70' : 'border-[#F3D9A8] bg-warning-soft/70',
           )}
-          <Button variant="outline" size="sm" onClick={handleExportCsv}>
-            <Download className="h-4 w-4 mr-1.5" />
-            Export CSV
-          </Button>
-          <Button variant="outline" size="sm" onClick={() => setImportOpen(true)}>
-            <Upload className="h-4 w-4 mr-1.5" />
-            Import CSV
-          </Button>
-          <Button size="sm" onClick={openAddSheet}>
-            <Plus className="h-4 w-4 mr-1.5" />
-            Add session
+        >
+          <div
+            className={cn(
+              'flex size-10 shrink-0 items-center justify-center rounded-lg [&_svg]:size-5',
+              event.catalogStatus === 'scheduled' ? 'bg-accent text-primary' : 'bg-warning-soft text-warning',
+            )}
+          >
+            {event.catalogStatus === 'scheduled' ? <CalendarClock /> : <FilePenLine />}
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="text-sm font-semibold text-foreground">
+              {event.catalogStatus === 'scheduled' ? 'Catalog scheduled to publish' : 'Catalog is a draft'}
+            </div>
+            <p className="mt-0.5 text-sm text-muted-foreground">
+              {event.catalogStatus === 'scheduled' && event.catalogPublishedAt
+                ? `Agenda planning opens to attendees ${formatEventDateTimeFull(event.catalogPublishedAt, timeZone)}. Publish now to open it immediately.`
+                : 'Attendees can’t see sessions yet. Publish the catalog when the program is ready.'}
+            </p>
+          </div>
+          <Button disabled={updateEvent.isPending} onClick={() => void handlePublishCatalog()} className="shrink-0">
+            Publish catalog
           </Button>
         </div>
-      </div>
+      )}
 
-      {/* Filters toolbar */}
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="relative flex-1 min-w-[240px] max-w-sm">
-          <Search className="pointer-events-none absolute left-2.5 top-2 h-4 w-4 text-neutral-400" />
-          <Input
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search session titles"
-            aria-label="Search session titles"
-            className="pl-8"
-          />
-        </div>
+      <section aria-label="Session catalog" className="overflow-hidden rounded-xl border border-border bg-card shadow-card">
+        <div className="space-y-3 border-b border-border/80 px-4 py-3.5">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="relative min-w-56 flex-1 sm:max-w-sm">
+              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search session titles"
+                aria-label="Search session titles"
+                className="pr-8 pl-9"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  aria-label="Clear search"
+                  className="absolute top-1/2 right-2 flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+                >
+                  <X className="size-3.5" />
+                </button>
+              )}
+            </div>
 
-        <Select value={dayFilter} onValueChange={setDayFilter}>
-          <SelectTrigger className="w-44" aria-label="Filter by day">
-            <SelectValue placeholder="All days" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All days</SelectItem>
-            {availableDays.map((d) => (
-              <SelectItem key={d} value={d}>
-                {formatEventDayShort(localToUtcIso(d, '12:00', timeZone), timeZone)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+            <Select value={trackFilter} onValueChange={setTrackFilter}>
+              <SelectTrigger className="w-56" aria-label="Filter by track">
+                <SelectValue placeholder="All tracks" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All tracks</SelectItem>
+                {(event?.tracks ?? []).map((tr) => (
+                  <SelectItem key={tr} value={tr}>
+                    <TrackDot track={tr} tracks={event?.tracks} />
+                    {tr}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
 
-        <Select value={trackFilter} onValueChange={setTrackFilter}>
-          <SelectTrigger className="w-52" aria-label="Filter by track">
-            <SelectValue placeholder="All tracks" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All tracks</SelectItem>
-            {(event?.tracks ?? []).map((tr) => (
-              <SelectItem key={tr} value={tr}>
-                {tr}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-
-        <div className="ml-auto text-xs text-neutral-500" aria-live="polite">
-          {sessions ? `${sessions.length} ${sessions.length === 1 ? 'session' : 'sessions'}` : ''}
-        </div>
-      </div>
-
-      {/* Data table */}
-      {sessionsLoading ? (
-        <LoadingState rows={8} label="Loading sessions table" />
-      ) : isError ? (
-        <ErrorState
-          message={error instanceof Error ? error.message : undefined}
-          onRetry={() => void refetch()}
-        />
-      ) : (sessions ?? []).length === 0 ? (
-        <EmptyState
-          title={
-            searchQuery.trim()
-              ? `No sessions match “${searchQuery.trim()}”`
-              : 'No sessions in this event yet'
-          }
-          description={
-            searchQuery.trim()
-              ? 'Session search matches titles only. Try clearing filters or searching by a word in the title.'
-              : 'Add your first session or import a draft schedule CSV to build the catalog.'
-          }
-          action={
-            searchQuery.trim() ? (
-              <Button variant="outline" size="sm" onClick={() => setSearchQuery('')}>
-                Clear search
+            {hasFilters && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setSearchQuery('')
+                  setTrackFilter('all')
+                  setDayFilter('all')
+                }}
+              >
+                Clear filters
               </Button>
-            ) : (
-              <div className="flex gap-2">
-                <Button variant="outline" size="sm" onClick={() => setImportOpen(true)}>
-                  <Upload className="h-4 w-4 mr-1.5" />
-                  Import CSV
-                </Button>
-                <Button size="sm" onClick={openAddSheet}>
-                  <Plus className="h-4 w-4 mr-1.5" />
-                  Add session
-                </Button>
-              </div>
-            )
-          }
-        />
-      ) : (
-        <div className="overflow-hidden rounded-lg border border-neutral-200">
-          <Table containerClassName="max-h-[68vh] overflow-auto" aria-label="Organizer sessions">
-            <TableHeader className="sticky top-0 z-10 bg-neutral-50 shadow-[0_1px_0_0_rgba(0,0,0,0.06)]">
+            )}
+
+            <div className="tabular ml-auto text-sm text-muted-foreground" aria-live="polite">
+              {sessions ? (
+                <>
+                  <span className="font-semibold text-foreground">{sessions.length}</span>{' '}
+                  {sessions.length === 1 ? 'session' : 'sessions'}
+                </>
+              ) : (
+                ''
+              )}
+            </div>
+          </div>
+
+          <ToggleGroup
+            type="single"
+            value={dayFilter}
+            onValueChange={(v) => v && setDayFilter(v)}
+            aria-label="Filter by day"
+            className="scrollbar-none flex w-full justify-start gap-1.5 overflow-x-auto"
+          >
+            {[{ key: 'all', label: 'All days', count: allSessions?.length ?? 0 }, ...availableDays.map((d) => ({
+              key: d,
+              label: formatEventDayShort(localToUtcIso(d, '12:00', timeZone), timeZone),
+              count: dayCounts.get(d) ?? 0,
+            }))].map((d) => (
+              <ToggleGroupItem
+                key={d.key}
+                value={d.key}
+                className="h-8 shrink-0 gap-1.5 rounded-full! border border-border px-3 text-[0.8125rem] font-medium text-[#3B4455] data-[state=on]:border-primary data-[state=on]:bg-accent data-[state=on]:text-accent-foreground"
+              >
+                {d.label}
+                <span className="tabular text-xs text-muted-foreground">{d.count}</span>
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+        </div>
+
+        {sessionsLoading ? (
+          <LoadingState rows={8} label="Loading sessions table" className="px-4" />
+        ) : isError ? (
+          <div className="p-5">
+            <ErrorState message={error instanceof Error ? error.message : undefined} onRetry={() => void refetch()} />
+          </div>
+        ) : (sessions ?? []).length === 0 ? (
+          <div className="p-5">
+            <EmptyState
+              icon={<Search />}
+              title={searchQuery.trim() ? `No sessions match “${searchQuery.trim()}”` : hasFilters ? 'No sessions for these filters' : 'No sessions in this event yet'}
+              description={
+                searchQuery.trim()
+                  ? 'Session search matches titles only. Try clearing filters or searching by a word in the title.'
+                  : hasFilters
+                    ? 'Try another day or track.'
+                    : 'Add your first session or import a draft schedule CSV to build the catalog.'
+              }
+              action={
+                hasFilters ? (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setSearchQuery('')
+                      setTrackFilter('all')
+                      setDayFilter('all')
+                    }}
+                  >
+                    {searchQuery.trim() ? 'Clear search' : 'Clear filters'}
+                  </Button>
+                ) : (
+                  <div className="flex gap-2">
+                    <Button variant="outline" size="sm" onClick={() => setImportOpen(true)}>
+                      <Upload />
+                      Import CSV
+                    </Button>
+                    <Button size="sm" onClick={openAddSheet}>
+                      <Plus />
+                      Add session
+                    </Button>
+                  </div>
+                )
+              }
+            />
+          </div>
+        ) : (
+          <Table containerClassName="max-h-[calc(100vh-var(--proto-offset,0px)-13rem)] min-h-80 overflow-auto scrollbar-thin" aria-label="Organizer sessions">
+            <TableHeader className="sticky top-0 z-10 shadow-[0_1px_0_0_var(--border)]">
               {table.getHeaderGroups().map((hg) => (
-                <TableRow key={hg.id}>
-                  {hg.headers.map((header) => (
-                    <TableHead key={header.id} className="text-xs text-neutral-600">
-                      {header.isPlaceholder
-                        ? null
-                        : flexRender(header.column.columnDef.header, header.getContext())}
-                    </TableHead>
-                  ))}
+                <TableRow key={hg.id} className="hover:bg-transparent">
+                  {hg.headers.map((header) => {
+                    const sorted = header.column.getIsSorted()
+                    return (
+                      <TableHead
+                        key={header.id}
+                        aria-sort={sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : undefined}
+                        className="bg-[#F3F5F8]"
+                      >
+                        {header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}
+                      </TableHead>
+                    )
+                  })}
                 </TableRow>
               ))}
             </TableHeader>
             <TableBody>
-              {table.getRowModel().rows.map((row) => (
-                <TableRow key={row.id} className="hover:bg-neutral-50/90">
-                  {row.getVisibleCells().map((cell) => (
-                    <TableCell key={cell.id} className="py-2.5">
-                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                    </TableCell>
-                  ))}
-                </TableRow>
-              ))}
+              {table.getRowModel().rows.map((row) => {
+                const dayKey = formatEventDayKey(row.original.startTime, timeZone)
+                const showDayHeader = groupByDay && dayKey !== previousDay
+                previousDay = dayKey
+                return (
+                  <Fragment key={row.id}>
+                    {showDayHeader && (
+                      <TableRow className="bg-[#FAFBFC] hover:bg-[#FAFBFC]">
+                        <TableCell colSpan={columns.length} className="py-2">
+                          <span className="text-xs font-semibold tracking-wide text-[#3B4455] uppercase">
+                            {formatEventDayLong(row.original.startTime, timeZone)}
+                          </span>
+                          <span className="tabular ml-2 text-xs text-muted-foreground">
+                            {visibleDayCounts.get(dayKey) ?? 0} sessions
+                          </span>
+                        </TableCell>
+                      </TableRow>
+                    )}
+                    <TableRow className="cursor-pointer" onClick={() => openEditSheet(row.original)}>
+                      {row.getVisibleCells().map((cell) => (
+                        <TableCell key={cell.id} className="py-3">
+                          {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                        </TableCell>
+                      ))}
+                    </TableRow>
+                  </Fragment>
+                )
+              })}
             </TableBody>
           </Table>
-        </div>
-      )}
+        )}
 
-      {/* Required footnote */}
-      <p className="text-xs text-neutral-500">
-        Interest = attendees who have starred the session (current count). Capacity is entered by the organizer.
-      </p>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border/80 bg-muted/40 px-4 py-3 text-xs text-muted-foreground">
+          <span className="inline-flex items-center gap-1.5">
+            <Star className="size-3.5 fill-primary text-primary" aria-hidden="true" />
+            Interest = attendees who have starred the session (current count). Capacity is entered by the organizer.
+          </span>
+        </div>
+      </section>
 
       {/* Add / Edit Session Side Sheet */}
       <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
-        <SheetContent side="right" className="w-full sm:max-w-lg overflow-y-auto">
-          <SheetHeader>
-            <SheetTitle>{editingSession ? 'Edit session' : 'Add session'}</SheetTitle>
+        <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-xl">
+          <SheetHeader className="border-b border-border px-6 py-5">
+            <SheetTitle className="text-lg">{editingSession ? 'Edit session' : 'Add session'}</SheetTitle>
             <SheetDescription>
-              {editingSession
-                ? 'Changing time or room notifies attendees who starred this session in the next hourly batch. Editing title or abstract sends no alert.'
-                : 'Add a new session to the event catalog.'}
+              {editingSession ? editingSession.title : 'Add a new session to the event catalog.'}
             </SheetDescription>
           </SheetHeader>
 
-          <form onSubmit={handleSaveSession} className="space-y-4 px-4 py-3">
-            <div className="space-y-1.5">
-              <Label htmlFor="sess-title">Title</Label>
-              <Input
-                id="sess-title"
-                required
-                value={form.title}
-                onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="sess-abstract">Abstract</Label>
-              <Textarea
-                id="sess-abstract"
-                rows={3}
-                value={form.abstract}
-                onChange={(e) => setForm((f) => ({ ...f, abstract: e.target.value }))}
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label>Track</Label>
-                <Select
-                  value={form.track}
-                  onValueChange={(val) => setForm((f) => ({ ...f, track: val }))}
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {(event?.tracks ?? ['Main Program']).map((tr) => (
-                      <SelectItem key={tr} value={tr}>
-                        {tr}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1.5">
-                <Label>Format</Label>
-                <Select
-                  value={form.format}
-                  onValueChange={(val) => setForm((f) => ({ ...f, format: val as SessionFormat }))}
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {VALID_FORMATS.map((fmt) => (
-                      <SelectItem key={fmt} value={fmt}>
-                        {fmt}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label>Level</Label>
-                <Select
-                  value={form.level}
-                  onValueChange={(val) => setForm((f) => ({ ...f, level: val as SessionLevel }))}
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {VALID_LEVELS.map((lvl) => (
-                      <SelectItem key={lvl} value={lvl}>
-                        {lvl}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="sess-tags">Tags (comma-separated)</Label>
-                <Input
-                  id="sess-tags"
-                  value={form.tagsText}
-                  onChange={(e) => setForm((f) => ({ ...f, tagsText: e.target.value }))}
-                  placeholder="llm, finops, intermediate"
-                />
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="sess-speakers">Speakers (one per line: Name | Role | Company)</Label>
-              <Textarea
-                id="sess-speakers"
-                rows={3}
-                value={form.speakersText}
-                onChange={(e) => setForm((f) => ({ ...f, speakersText: e.target.value }))}
-                placeholder="Hannah Lindholm | Staff Data Engineer | Tern Analytics"
-              />
-            </div>
-
-            <div className="grid grid-cols-3 gap-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="sess-date">Date</Label>
-                <Input
-                  id="sess-date"
-                  type="date"
-                  required
-                  value={form.date}
-                  onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="sess-start">Start</Label>
-                <Input
-                  id="sess-start"
-                  type="time"
-                  required
-                  value={form.startClock}
-                  onChange={(e) => setForm((f) => ({ ...f, startClock: e.target.value }))}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="sess-end">End</Label>
-                <Input
-                  id="sess-end"
-                  type="time"
-                  required
-                  value={form.endClock}
-                  onChange={(e) => setForm((f) => ({ ...f, endClock: e.target.value }))}
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label>Room</Label>
-                <Select
-                  value={form.roomId}
-                  onValueChange={(rid) => {
-                    const chosen = rooms.find((r) => r.id === rid)
-                    setForm((f) => ({
-                      ...f,
-                      roomId: rid,
-                      roomCapacity: chosen ? String(chosen.capacity) : f.roomCapacity,
-                    }))
-                  }}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select room" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {rooms.map((r) => (
-                      <SelectItem key={r.id} value={r.id}>
-                        {r.name} ({r.level}, {r.capacity} seats)
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="sess-cap">Room capacity (optional)</Label>
-                <Input
-                  id="sess-cap"
-                  type="number"
-                  min={1}
-                  placeholder="Blank = unspecified"
-                  value={form.roomCapacity}
-                  onChange={(e) =>
-                    setForm((f) => ({
-                      ...f,
-                      roomCapacity: e.target.value,
-                      reservationRequired: e.target.value ? f.reservationRequired : false,
-                    }))
-                  }
-                />
-              </div>
-            </div>
-
-            {/* Reservation required: only with the add-on, and only when capacity is set */}
-            {account?.hasReservationsAddon && (
-              <div className="flex items-center justify-between rounded-md border border-neutral-200 p-3">
-                <div className="space-y-0.5 pr-3">
-                  <Label htmlFor="sess-res" className="text-sm font-medium">
-                    Reservation required
-                  </Label>
-                  <p className="text-xs text-neutral-500">
-                    {form.roomCapacity.trim()
-                      ? 'Attendees must reserve a seat up to room capacity. Reservations close 1 hour before start.'
-                      : 'Enter a room capacity above to enable Session Reservations.'}
+          <form onSubmit={handleSaveSession} className="flex min-h-0 flex-1 flex-col">
+            <div className="flex-1 space-y-7 overflow-y-auto px-6 py-5 scrollbar-thin">
+              {editingSession && (
+                <div className="flex gap-3 rounded-lg border border-[#C9D9FB] bg-info-soft/70 p-3 text-sm text-[#1E3A8A]">
+                  <BellRing className="mt-0.5 size-4 shrink-0 text-primary" />
+                  <p>
+                    Changing time or room notifies attendees who starred this session in the next hourly batch. Editing
+                    title or abstract sends no alert.
                   </p>
                 </div>
-                <Switch
-                  id="sess-res"
-                  disabled={!form.roomCapacity.trim()}
-                  checked={form.reservationRequired}
-                  onCheckedChange={(checked) =>
-                    setForm((f) => ({ ...f, reservationRequired: checked }))
-                  }
-                />
-              </div>
-            )}
+              )}
 
-            <SheetFooter className="pt-2">
+              <FormSection title="Details">
+                <div className="space-y-1.5">
+                  <Label htmlFor="sess-title">Title</Label>
+                  <Input
+                    id="sess-title"
+                    required
+                    value={form.title}
+                    onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="sess-abstract">Abstract</Label>
+                  <Textarea
+                    id="sess-abstract"
+                    rows={4}
+                    value={form.abstract}
+                    onChange={(e) => setForm((f) => ({ ...f, abstract: e.target.value }))}
+                  />
+                </div>
+              </FormSection>
+
+              <FormSection title="Classification">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="sess-track">Track</Label>
+                    <Select value={form.track} onValueChange={(val) => setForm((f) => ({ ...f, track: val }))}>
+                      <SelectTrigger id="sess-track" className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {(event?.tracks ?? ['Main Program']).map((tr) => (
+                          <SelectItem key={tr} value={tr}>
+                            <TrackDot track={tr} tracks={event?.tracks} />
+                            {tr}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="sess-format">Format</Label>
+                    <Select
+                      value={form.format}
+                      onValueChange={(val) => setForm((f) => ({ ...f, format: val as SessionFormat }))}
+                    >
+                      <SelectTrigger id="sess-format" className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {VALID_FORMATS.map((fmt) => (
+                          <SelectItem key={fmt} value={fmt}>
+                            {fmt}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="sess-level">Level</Label>
+                    <Select
+                      value={form.level}
+                      onValueChange={(val) => setForm((f) => ({ ...f, level: val as SessionLevel }))}
+                    >
+                      <SelectTrigger id="sess-level" className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {VALID_LEVELS.map((lvl) => (
+                          <SelectItem key={lvl} value={lvl}>
+                            {lvl}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="sess-tags">Tags (comma-separated)</Label>
+                    <Input
+                      id="sess-tags"
+                      value={form.tagsText}
+                      onChange={(e) => setForm((f) => ({ ...f, tagsText: e.target.value }))}
+                      placeholder="llm, finops, intermediate"
+                    />
+                  </div>
+                </div>
+              </FormSection>
+
+              <FormSection title="Speakers">
+                <div className="space-y-1.5">
+                  <Label htmlFor="sess-speakers">Speakers (one per line: Name | Role | Company)</Label>
+                  <Textarea
+                    id="sess-speakers"
+                    rows={3}
+                    value={form.speakersText}
+                    onChange={(e) => setForm((f) => ({ ...f, speakersText: e.target.value }))}
+                    placeholder="Hannah Lindholm | Staff Data Engineer | Tern Analytics"
+                  />
+                </div>
+              </FormSection>
+
+              <FormSection title="Schedule & room">
+                <div className="grid grid-cols-3 gap-3">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="sess-date">Date</Label>
+                    <Input
+                      id="sess-date"
+                      type="date"
+                      required
+                      value={form.date}
+                      onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="sess-start">Start</Label>
+                    <Input
+                      id="sess-start"
+                      type="time"
+                      required
+                      value={form.startClock}
+                      onChange={(e) => setForm((f) => ({ ...f, startClock: e.target.value }))}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="sess-end">End</Label>
+                    <Input
+                      id="sess-end"
+                      type="time"
+                      required
+                      value={form.endClock}
+                      onChange={(e) => setForm((f) => ({ ...f, endClock: e.target.value }))}
+                    />
+                  </div>
+                </div>
+                <p className="text-xs text-muted-foreground">Times are in the event time zone ({timeZone}).</p>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="sess-room">Room</Label>
+                    <Select
+                      value={form.roomId}
+                      onValueChange={(rid) => {
+                        const chosen = rooms.find((r) => r.id === rid)
+                        setForm((f) => ({
+                          ...f,
+                          roomId: rid,
+                          roomCapacity: chosen ? String(chosen.capacity) : f.roomCapacity,
+                        }))
+                      }}
+                    >
+                      <SelectTrigger id="sess-room" className="w-full">
+                        <SelectValue placeholder="Select room" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {rooms.map((r) => (
+                          <SelectItem key={r.id} value={r.id}>
+                            {r.name} ({r.level}, {r.capacity} seats)
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="sess-cap">Room capacity (optional)</Label>
+                    <Input
+                      id="sess-cap"
+                      type="number"
+                      min={1}
+                      placeholder="Blank = unspecified"
+                      value={form.roomCapacity}
+                      onChange={(e) =>
+                        setForm((f) => ({
+                          ...f,
+                          roomCapacity: e.target.value,
+                          reservationRequired: e.target.value ? f.reservationRequired : false,
+                        }))
+                      }
+                    />
+                  </div>
+                </div>
+              </FormSection>
+
+              {/* Reservation required: only with the add-on, and only when capacity is set */}
+              {account?.hasReservationsAddon && (
+                <FormSection title="Session Reservations">
+                  <div className="flex items-center justify-between gap-4 rounded-lg border border-border p-4">
+                    <div className="space-y-0.5">
+                      <Label htmlFor="sess-res" className="text-sm font-medium">
+                        Reservation required
+                      </Label>
+                      <p className="text-xs text-muted-foreground">
+                        {form.roomCapacity.trim()
+                          ? 'Attendees must reserve a seat up to room capacity. Reservations close 1 hour before start.'
+                          : 'Enter a room capacity above to enable Session Reservations.'}
+                      </p>
+                    </div>
+                    <Switch
+                      id="sess-res"
+                      disabled={!form.roomCapacity.trim()}
+                      checked={form.reservationRequired}
+                      onCheckedChange={(checked) => setForm((f) => ({ ...f, reservationRequired: checked }))}
+                    />
+                  </div>
+                </FormSection>
+              )}
+            </div>
+
+            <SheetFooter className="flex-row justify-end gap-2 border-t border-border bg-card px-6 py-4">
               <Button type="button" variant="outline" onClick={() => setSheetOpen(false)}>
                 Cancel
               </Button>
-              <Button
-                type="submit"
-                disabled={createSession.isPending || updateSession.isPending}
-              >
+              <Button type="submit" disabled={createSession.isPending || updateSession.isPending}>
                 {editingSession ? 'Save changes' : 'Create session'}
               </Button>
             </SheetFooter>
@@ -997,81 +1077,98 @@ export function OrganizerSessionsPage() {
 
       {/* CSV Import Dialog */}
       <Dialog open={importOpen} onOpenChange={setImportOpen}>
-        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+        <DialogContent className="max-h-[88vh] overflow-y-auto sm:max-w-3xl">
           <DialogHeader>
             <DialogTitle>Import sessions from CSV</DialogTitle>
             <DialogDescription>
-              Upload or paste a CSV with columns: session_id, date, start_time, track, title, format, level, speaker_company, room, room_capacity.
+              Upload or paste a CSV with columns: session_id, date, start_time, track, title, format, level,
+              speaker_company, room, room_capacity.
             </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <Input
+          <div className="space-y-4">
+            <label
+              htmlFor="sess-import-file"
+              className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border-strong bg-muted/40 px-6 py-6 text-center transition-colors hover:border-primary hover:bg-accent/50 focus-within:ring-2 focus-within:ring-ring"
+            >
+              <span className="flex size-10 items-center justify-center rounded-full bg-card text-primary shadow-card">
+                <FileSpreadsheet className="size-5" />
+              </span>
+              <span className="text-sm font-medium text-foreground">Choose a CSV file</span>
+              <span className="text-xs text-muted-foreground">or paste rows below. Nothing is uploaded anywhere.</span>
+              <input
+                id="sess-import-file"
                 type="file"
                 accept=".csv,text/csv"
-                className="max-w-xs"
+                className="sr-only"
                 onChange={async (e) => {
                   const file = e.target.files?.[0]
                   if (!file) return
                   setImportText(await file.text())
                 }}
               />
-              <Button
-                type="button"
-                variant="outline"
-                size="xs"
-                onClick={() => setImportText(SAMPLE_IMPORT_CSV)}
-              >
-                Load sample CSV
-              </Button>
-            </div>
+            </label>
 
-            <Textarea
-              rows={5}
-              value={importText}
-              onChange={(e) => setImportText(e.target.value)}
-              placeholder="Paste CSV rows here..."
-              className="font-mono text-xs"
-            />
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <Label htmlFor="sess-import-text">CSV rows</Label>
+                <Button type="button" variant="ghost" size="sm" onClick={() => setImportText(SAMPLE_IMPORT_CSV)}>
+                  Load sample CSV
+                </Button>
+              </div>
+              <Textarea
+                id="sess-import-text"
+                rows={5}
+                value={importText}
+                onChange={(e) => setImportText(e.target.value)}
+                placeholder="Paste CSV rows here..."
+                className="font-mono text-xs"
+              />
+            </div>
 
             {parsedImportRows.length > 0 && (
               <div className="space-y-2">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-medium text-neutral-800">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                  <span className="font-medium text-foreground">
                     Preview ({validImportRows.length} valid of {parsedImportRows.length} rows)
                   </span>
                   {parsedImportRows.length - validImportRows.length > 0 && (
-                    <span className="text-red-600 font-medium">
+                    <StatusPill tone="danger">
                       {parsedImportRows.length - validImportRows.length} rows have validation errors
-                    </span>
+                    </StatusPill>
                   )}
                 </div>
-                <div className="max-h-48 overflow-auto rounded border border-neutral-200">
-                  <Table>
-                    <TableHeader className="bg-neutral-50">
-                      <TableRow>
-                        <TableHead className="text-xs">#</TableHead>
-                        <TableHead className="text-xs">Title</TableHead>
-                        <TableHead className="text-xs">Date / Time</TableHead>
-                        <TableHead className="text-xs">Room</TableHead>
-                        <TableHead className="text-xs">Status</TableHead>
+                <div className="overflow-hidden rounded-lg border border-border">
+                  <Table containerClassName="max-h-56 overflow-auto">
+                    <TableHeader className="sticky top-0">
+                      <TableRow className="hover:bg-transparent">
+                        <TableHead>#</TableHead>
+                        <TableHead>Title</TableHead>
+                        <TableHead>Date / Time</TableHead>
+                        <TableHead>Room</TableHead>
+                        <TableHead>Status</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {parsedImportRows.map((r) => (
                         <TableRow key={r.rowNum}>
-                          <TableCell className="text-xs">{r.rowNum}</TableCell>
-                          <TableCell className="text-xs font-medium">{r.title || '—'}</TableCell>
-                          <TableCell className="text-xs">
+                          <TableCell className="tabular text-xs text-muted-foreground">{r.rowNum}</TableCell>
+                          <TableCell className="text-sm font-medium">{r.title || '—'}</TableCell>
+                          <TableCell className="tabular text-xs">
                             {r.date} {r.start_time}
                           </TableCell>
                           <TableCell className="text-xs">{r.room}</TableCell>
                           <TableCell className="text-xs">
                             {r.error ? (
-                              <span className="text-red-600">{r.error}</span>
+                              <span className="inline-flex items-center gap-1 text-destructive">
+                                <CircleAlert className="size-3.5" />
+                                {r.error}
+                              </span>
                             ) : (
-                              <span className="text-emerald-700">Valid</span>
+                              <span className="inline-flex items-center gap-1 text-success">
+                                <CircleCheck className="size-3.5" />
+                                Valid
+                              </span>
                             )}
                           </TableCell>
                         </TableRow>
@@ -1097,5 +1194,45 @@ export function OrganizerSessionsPage() {
         </DialogContent>
       </Dialog>
     </div>
+  )
+}
+
+function SortHeader({
+  column,
+  label,
+  align = 'left',
+}: {
+  column: {
+    getIsSorted: () => false | 'asc' | 'desc'
+    toggleSorting: (desc?: boolean) => void
+  }
+  label: React.ReactNode
+  align?: 'left' | 'right'
+}) {
+  const sorted = column.getIsSorted()
+  const Icon = sorted === 'asc' ? ArrowUp : sorted === 'desc' ? ArrowDown : ArrowUpDown
+  return (
+    <div className={cn(align === 'right' && 'text-right')}>
+      <button
+        type="button"
+        className={cn(
+          'inline-flex items-center gap-1 rounded uppercase hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+          sorted && 'text-foreground',
+        )}
+        onClick={() => column.toggleSorting(sorted === 'asc')}
+      >
+        {label}
+        <Icon className={cn('size-3.5', sorted ? 'text-primary' : 'text-[#9AA3B2]')} aria-hidden="true" />
+      </button>
+    </div>
+  )
+}
+
+function FormSection({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <fieldset className="space-y-3">
+      <legend className="mb-3 text-xs font-semibold tracking-wide text-muted-foreground uppercase">{title}</legend>
+      {children}
+    </fieldset>
   )
 }

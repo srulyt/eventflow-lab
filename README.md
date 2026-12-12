@@ -63,6 +63,10 @@ Product changes persist in IndexedDB; demo settings and feedback persist in loca
 8. **Brand-new event** — Empty draft event for empty states and CSV import.
 9. **Slow and flaky** — 1,500 ms latency and 10% error rate.
 
+## Design System
+
+The visual language (tokens, page grammar, shared building blocks, accessibility rules) is documented in `docs/DESIGN.md`. New screens and ideas should reuse `src/components/shared/Page.tsx` (`PageHeader`, `Panel`, `StatCard`, `TrackBadge`, `StatusPill` …) so they look native to EventFlow.
+
 ## Adding a New Idea
 
 See `docs/eventflow-product-today.md` and `.github/copilot-instructions.md`, or run the `.github/prompts/new-idea.prompt.md` prompt in VS Code Copilot Chat. Every idea lives under `src/ideas/<idea-id>/` behind an off-by-default flag in `src/prototype/flags.ts`.

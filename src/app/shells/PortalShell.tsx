@@ -1,14 +1,9 @@
 import { Link, NavLink, Outlet, useParams } from 'react-router-dom'
-import {
-  Bell,
-  Calendar,
-  CalendarCheck,
-  Home,
-  Map as MapIcon,
-  User,
-} from 'lucide-react'
+import { Bell, Calendar, CalendarCheck, Home, Map as MapIcon } from 'lucide-react'
 import { EventFlowWordmark } from '@/components/shared/EventFlowWordmark'
+import { InitialsAvatar } from '@/components/shared/Page'
 import { useEventDetail } from '@/api/hooks'
+import { PERSONAS } from '@/prototype/personas'
 import { formatDateRange } from '@/lib/time'
 import { cn } from '@/lib/utils'
 
@@ -24,28 +19,33 @@ export function PortalShell() {
   const { eventId } = useParams<{ eventId: string }>()
   const { data } = useEventDetail(eventId)
   const event = data?.event
+  const attendee = PERSONAS.attendee
 
   const cityShort = event?.city.split(',')[0] ?? ''
   const dateLabel = event ? formatDateRange(event.startDate, event.endDate) : ''
 
   return (
-    <div className="min-h-screen flex flex-col bg-neutral-50/50 pb-16 md:pb-0">
-      {/* Header */}
-      <header className="sticky top-0 z-30 border-b border-neutral-200 bg-white">
-        <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-3 px-4">
-          <div className="flex items-center gap-3 min-w-0">
+    <div className="flex min-h-[calc(100vh-var(--proto-offset,0px))] flex-col bg-background pb-[calc(4.25rem+env(safe-area-inset-bottom))] md:pb-0">
+      <header className="sticky top-(--proto-offset,0px) z-30 border-b border-border bg-card/95 backdrop-blur supports-backdrop-filter:bg-card/85">
+        <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-3 px-4 sm:px-6">
+          <div className="flex min-w-0 items-center gap-3">
             <Link
               to={`/portal/${eventId}`}
-              className="shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] rounded"
+              className="shrink-0 rounded-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              aria-label="EventFlow Attendee Portal home"
             >
               <EventFlowWordmark className="text-base sm:text-lg" />
             </Link>
             {event && (
               <>
-                <span className="text-neutral-300 hidden sm:inline">|</span>
-                <span className="truncate text-xs sm:text-sm font-medium text-neutral-700">
-                  {event.name} | {cityShort}, {dateLabel}
-                </span>
+                <span aria-hidden="true" className="hidden h-5 w-px bg-border sm:block" />
+                <p className="min-w-0 truncate text-xs text-muted-foreground sm:text-sm">
+                  <span className="font-semibold text-foreground">{event.name}</span>
+                  <span className="hidden sm:inline">
+                    {' '}
+                    | {cityShort}, {dateLabel}
+                  </span>
+                </p>
               </>
             )}
           </div>
@@ -53,18 +53,15 @@ export function PortalShell() {
           <Link
             to={`/portal/${eventId}/me`}
             aria-label="My registration and QR code"
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-neutral-200 bg-neutral-50 text-neutral-700 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]"
+            className="flex shrink-0 items-center gap-2 rounded-full p-0.5 transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:pr-3"
           >
-            <User className="h-4 w-4" />
+            <InitialsAvatar name={attendee.name} size="sm" />
+            <span className="hidden text-sm font-medium text-foreground sm:inline">Me</span>
           </Link>
         </div>
 
-        {/* Desktop horizontal navigation */}
-        <nav
-          aria-label="Attendee portal navigation"
-          className="hidden md:block border-t border-neutral-100 bg-white"
-        >
-          <div className="mx-auto flex max-w-5xl items-center gap-1 px-4">
+        <nav aria-label="Attendee portal navigation" className="hidden md:block">
+          <div className="mx-auto flex max-w-5xl items-center gap-1 px-4 sm:px-6">
             {PORTAL_NAV.map((item) => {
               const Icon = item.icon
               const target = item.to ? `/portal/${eventId}/${item.to}` : `/portal/${eventId}`
@@ -75,14 +72,14 @@ export function PortalShell() {
                   end={item.end}
                   className={({ isActive }) =>
                     cn(
-                      'inline-flex items-center gap-2 border-b-2 px-3 py-2.5 text-sm font-medium transition-colors',
+                      '-mb-px inline-flex items-center gap-2 border-b-2 px-3 py-3 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
                       isActive
-                        ? 'border-[#2563EB] text-[#2563EB]'
-                        : 'border-transparent text-neutral-600 hover:text-neutral-900',
+                        ? 'border-primary text-primary'
+                        : 'border-transparent text-muted-foreground hover:border-border-strong hover:text-foreground',
                     )
                   }
                 >
-                  <Icon className="h-4 w-4" />
+                  <Icon className="size-4" />
                   {item.label}
                 </NavLink>
               )
@@ -91,15 +88,13 @@ export function PortalShell() {
         </nav>
       </header>
 
-      {/* Main content */}
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-5 sm:py-6">
+      <main id="main-content" className="mx-auto w-full max-w-5xl flex-1 px-4 py-5 sm:px-6 sm:py-8">
         <Outlet key={eventId} />
       </main>
 
-      {/* Mobile bottom tab bar */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed bottom-0 inset-x-0 z-40 border-t border-neutral-200 bg-white md:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
       >
         <div className="grid grid-cols-5">
           {PORTAL_NAV.map((item) => {
@@ -112,13 +107,24 @@ export function PortalShell() {
                 end={item.end}
                 className={({ isActive }) =>
                   cn(
-                    'flex flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-medium min-h-[54px]',
-                    isActive ? 'text-[#2563EB]' : 'text-neutral-600',
+                    'group flex min-h-[60px] flex-col items-center justify-center gap-1 text-[11px] font-medium focus-visible:outline-none',
+                    isActive ? 'text-primary' : 'text-[#5A6372]',
                   )
                 }
               >
-                <Icon className="h-5 w-5" />
-                <span>{item.shortLabel}</span>
+                {({ isActive }) => (
+                  <>
+                    <span
+                      className={cn(
+                        'flex h-7 w-12 items-center justify-center rounded-full transition-colors group-focus-visible:ring-2 group-focus-visible:ring-ring',
+                        isActive && 'bg-accent',
+                      )}
+                    >
+                      <Icon className="size-5" />
+                    </span>
+                    <span>{item.shortLabel}</span>
+                  </>
+                )}
               </NavLink>
             )
           })}

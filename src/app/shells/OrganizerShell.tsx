@@ -1,11 +1,17 @@
-import { Link, NavLink, Outlet, useNavigate, useParams } from 'react-router-dom'
+import { useState } from 'react'
+import { Link, NavLink, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom'
 import {
   BarChart3,
   CalendarDays,
-  ChevronDown,
-  ClipboardCheck,
+  Check,
+  ChevronsUpDown,
+  ExternalLink,
   LayoutDashboard,
+  LayoutGrid,
+  Lock,
+  MapPin,
   Megaphone,
+  Menu,
   Plug,
   QrCode,
   ScanLine,
@@ -21,18 +27,17 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip'
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
 import { EventFlowWordmark } from '@/components/shared/EventFlowWordmark'
+import { InitialsAvatar, StatusPill } from '@/components/shared/Page'
 import { useAccountDetail, useEventDetail } from '@/api/hooks'
+import type { AccountRecord, EventRecord } from '@/api/types'
 import { usePrototypeStore } from '@/prototype/store'
 import { PERSONAS } from '@/prototype/personas'
-import { initialsFromName } from '@/lib/format'
+import { formatDateRange } from '@/lib/time'
+import { getEventPhase } from '@/lib/event-phase'
 import { cn } from '@/lib/utils'
 
 interface NavItem {
@@ -43,201 +48,344 @@ interface NavItem {
   requiresReservationsAddon?: boolean
 }
 
-const NAV_ITEMS: NavItem[] = [
-  { to: 'overview', label: 'Overview', icon: LayoutDashboard },
-  { to: 'registrations', label: 'Registrations', icon: Users },
-  { to: 'sessions', label: 'Sessions', icon: CalendarDays },
-  { to: 'reservations', label: 'Reservations', icon: Ticket, requiresReservationsAddon: true },
-  { to: 'checkin', label: 'Check-in & badges', icon: QrCode },
-  { to: 'session-scan', label: 'Session Scan', icon: ScanLine, requiresSessionScan: true },
-  { to: 'announcements', label: 'Announcements', icon: Megaphone },
-  { to: 'reports', label: 'Reports', icon: BarChart3 },
-  { to: 'integrations', label: 'Integrations', icon: Plug },
-  { to: 'settings', label: 'Settings', icon: Settings },
+interface NavGroup {
+  label: string
+  items: NavItem[]
+}
+
+const NAV_GROUPS: NavGroup[] = [
+  {
+    label: 'Plan',
+    items: [
+      { to: 'overview', label: 'Overview', icon: LayoutDashboard },
+      { to: 'registrations', label: 'Registrations', icon: Users },
+      { to: 'sessions', label: 'Sessions', icon: CalendarDays },
+      { to: 'reservations', label: 'Reservations', icon: Ticket, requiresReservationsAddon: true },
+    ],
+  },
+  {
+    label: 'Event day',
+    items: [
+      { to: 'checkin', label: 'Check-in & badges', icon: QrCode },
+      { to: 'session-scan', label: 'Session Scan', icon: ScanLine, requiresSessionScan: true },
+      { to: 'announcements', label: 'Announcements', icon: Megaphone },
+    ],
+  },
+  {
+    label: 'Insights',
+    items: [{ to: 'reports', label: 'Reports', icon: BarChart3 }],
+  },
+  {
+    label: 'Setup',
+    items: [
+      { to: 'integrations', label: 'Integrations', icon: Plug },
+      { to: 'settings', label: 'Settings', icon: Settings },
+    ],
+  },
 ]
 
-export function OrganizerShell() {
-  const { eventId } = useParams<{ eventId: string }>()
-  const navigate = useNavigate()
-  const { personaId, accountId, setAccountAndEvent } = usePrototypeStore()
-  const persona = PERSONAS[personaId]
+const PLAN_LABEL: Record<AccountRecord['plan'], string> = {
+  starter: 'Starter plan',
+  pro: 'Pro plan',
+  enterprise: 'Enterprise plan',
+}
 
-  const { data: eventDetail } = useEventDetail(eventId)
-  const resolvedAccountId = eventDetail?.account.id ?? accountId
-  const { data: accountDetail } = useAccountDetail(resolvedAccountId)
-
-  const account = eventDetail?.account ?? accountDetail?.account
-  const event = eventDetail?.event
-
+function EventContextCard({ event, clockIso }: { event: EventRecord; clockIso: string }) {
+  const phase = getEventPhase(event, clockIso)
   return (
-    <div className="min-h-screen flex flex-col bg-white">
-      {/* Light gray top bar with hairline bottom border */}
-      <header className="sticky top-0 z-30 flex min-h-13 flex-wrap items-center justify-between gap-1 border-b border-neutral-200 bg-neutral-100/95 px-3 py-1 backdrop-blur-sm sm:flex-nowrap sm:px-4">
-        <div className="flex items-center gap-2 min-w-0">
-          <Link
-            to={`/organizer/accounts/${resolvedAccountId}`}
-            className="flex items-center gap-2 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] rounded"
-          >
-            <EventFlowWordmark />
-            <Badge
-              variant="secondary"
-              className="hidden bg-neutral-200/80 text-neutral-700 font-medium text-[11px] sm:inline-flex"
-            >
-              Organizer
-            </Badge>
-          </Link>
+    <div className="rounded-xl border border-border bg-card p-3.5 shadow-card">
+      <div className="flex items-center justify-between gap-2">
+        <StatusPill tone={phase.tone}>{phase.label}</StatusPill>
+        <span className="tabular text-xs font-medium text-muted-foreground">{phase.detail}</span>
+      </div>
+      <div className="mt-2.5 text-sm leading-snug font-semibold text-foreground">{event.name}</div>
+      <div className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+        <CalendarDays className="size-3.5 shrink-0" />
+        {formatDateRange(event.startDate, event.endDate)} {event.startDate.slice(0, 4)}
+      </div>
+      <div className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+        <MapPin className="size-3.5 shrink-0" />
+        <span className="truncate">{event.city}</span>
+      </div>
+    </div>
+  )
+}
 
-          <span className="hidden text-neutral-300 sm:inline">/</span>
+function SidebarNav({
+  eventId,
+  account,
+  onNavigate,
+}: {
+  eventId: string
+  account?: AccountRecord
+  onNavigate?: () => void
+}) {
+  return (
+    <nav aria-label="Event navigation" className="space-y-5">
+      {NAV_GROUPS.map((group) => (
+        <div key={group.label}>
+          <div className="mb-1.5 px-3 text-[0.6875rem] font-semibold tracking-wider text-[#7A8394] uppercase">
+            {group.label}
+          </div>
+          <ul className="space-y-0.5">
+            {group.items.map((item) => {
+              if (item.requiresReservationsAddon && account && !account.hasReservationsAddon) return null
+              const isPlanDisabled = Boolean(item.requiresSessionScan && account && !account.hasSessionScan)
+              const Icon = item.icon
 
-          <Link
-            to={`/organizer/accounts/${resolvedAccountId}`}
-            className="hidden truncate text-sm font-medium text-neutral-700 hover:text-neutral-950 sm:block"
-          >
-            {account?.name ?? 'Loading account…'}
-          </Link>
-
-          {event && (
-            <>
-              <span className="text-neutral-300">/</span>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="sm" className="h-8 min-w-0 shrink gap-1.5 font-semibold text-neutral-900">
-                    <span className="max-w-36 truncate sm:max-w-[240px]">{event.name}</span>
-                    <ChevronDown className="h-3.5 w-3.5 text-neutral-500" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start" className="w-72 max-h-96 overflow-y-auto">
-                  <DropdownMenuLabel className="text-xs text-neutral-500">
-                    Switch event ({account?.name})
-                  </DropdownMenuLabel>
-                  <DropdownMenuItem onClick={() => navigate(`/organizer/accounts/${resolvedAccountId}`)}>
-                    <ClipboardCheck className="h-3.5 w-3.5 mr-2" />
-                    All events (Account home)
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  {accountDetail?.events.map((ev) => (
-                    <DropdownMenuItem
-                      key={ev.id}
-                      onClick={() => {
-                        setAccountAndEvent(resolvedAccountId, ev.id)
-                        navigate(`/organizer/${ev.id}/sessions`)
-                      }}
-                      className={cn(ev.id === event.id && 'bg-blue-50 text-[#1D4ED8] font-medium')}
-                    >
-                      <div className="flex flex-col min-w-0">
-                        <span className="truncate">{ev.name}</span>
-                        <span className="text-[11px] text-neutral-500">
-                          {ev.startDate} · {ev.city} · {ev.status}
-                        </span>
-                      </div>
-                    </DropdownMenuItem>
-                  ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </>
-          )}
-        </div>
-
-        {/* User menu */}
-        <div className="flex items-center gap-2 shrink-0">
-          {event && (
-            <Button variant="outline" size="xs" asChild className="hidden lg:inline-flex">
-              <Link to={`/portal/${event.id}`}>Preview portal</Link>
-            </Button>
-          )}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button aria-label={`User menu: ${persona.name}`} variant="ghost" size="sm" className="gap-2 h-8">
-                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#2563EB] text-[11px] font-semibold text-white">
-                  {initialsFromName(persona.name)}
-                </span>
-                <span className="hidden md:inline text-sm text-neutral-800">{persona.name}</span>
-                <ChevronDown className="h-3.5 w-3.5 text-neutral-500" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-56">
-              <DropdownMenuLabel>
-                <div className="text-sm font-medium">{persona.name}</div>
-                <div className="text-xs font-normal text-neutral-500">{persona.email}</div>
-              </DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={() => navigate(`/organizer/accounts/${resolvedAccountId}`)}>
-                Account home
-              </DropdownMenuItem>
-              {event && (
-                <DropdownMenuItem onClick={() => navigate(`/register/${event.id}`)}>
-                  Public registration page
-                </DropdownMenuItem>
-              )}
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={() => navigate('/')}>
-                Back to Prototype Launcher
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      </header>
-
-      <div className="flex flex-1 min-w-0 flex-col md:flex-row">
-        {/* Left sidebar nav when inside an event */}
-        {eventId && (
-          <aside className="shrink-0 border-b border-neutral-200 bg-neutral-50/70 py-2 md:w-56 md:border-r md:border-b-0 md:py-3">
-            <nav aria-label="Event navigation" className="flex gap-1 overflow-x-auto px-2 md:block md:space-y-0.5">
-              {NAV_ITEMS.map((item) => {
-                // Reservations only appears with the add-on
-                if (item.requiresReservationsAddon && account && !account.hasReservationsAddon) {
-                  return null
-                }
-
-                // Features the account's plan doesn't include appear disabled with "Enterprise plan" tooltip
-                const isPlanDisabled = Boolean(
-                  item.requiresSessionScan && account && !account.hasSessionScan,
-                )
-
-                const Icon = item.icon
-
-                if (isPlanDisabled) {
-                  return (
-                    <Tooltip key={item.to}>
+              if (isPlanDisabled) {
+                return (
+                  <li key={item.to}>
+                    <Tooltip>
                       <TooltipTrigger asChild>
                         <div
                           aria-disabled="true"
                           tabIndex={0}
-                          className="flex shrink-0 cursor-not-allowed items-center gap-2.5 rounded-md px-3 py-2 text-sm text-neutral-500 select-none"
+                          className="flex cursor-not-allowed items-center gap-3 rounded-lg px-3 py-2 text-sm text-[#8A93A3] select-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                         >
-                          <Icon className="h-4 w-4 shrink-0" />
-                          <span>{item.label}</span>
+                          <Icon className="size-4 shrink-0" />
+                          <span className="flex-1">{item.label}</span>
+                          <Lock className="size-3.5" aria-hidden="true" />
                         </div>
                       </TooltipTrigger>
                       <TooltipContent side="right">Enterprise plan</TooltipContent>
                     </Tooltip>
-                  )
-                }
+                  </li>
+                )
+              }
 
-                return (
+              return (
+                <li key={item.to}>
                   <NavLink
-                    key={item.to}
                     to={`/organizer/${eventId}/${item.to}`}
+                    onClick={onNavigate}
                     className={({ isActive }) =>
                       cn(
-                        'flex shrink-0 items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium transition-colors border-l-2',
+                        'relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
                         isActive
-                          ? 'border-[#2563EB] bg-blue-50 text-[#1D4ED8]'
-                          : 'border-transparent text-neutral-700 hover:bg-neutral-100 hover:text-neutral-950',
+                          ? 'bg-sidebar-accent text-sidebar-accent-foreground before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:rounded-r-full before:bg-primary'
+                          : 'text-[#3B4455] hover:bg-[#EEF0F4] hover:text-foreground',
                       )
                     }
                   >
-                    <Icon className="h-4 w-4 shrink-0" />
-                    <span>{item.label}</span>
+                    {({ isActive }) => (
+                      <>
+                        <Icon className={cn('size-4 shrink-0', isActive ? 'text-primary' : 'text-[#6B7486]')} />
+                        <span>{item.label}</span>
+                      </>
+                    )}
                   </NavLink>
-                )
-              })}
-            </nav>
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+      ))}
+    </nav>
+  )
+}
+
+function PlanFooter({ account }: { account?: AccountRecord }) {
+  if (!account) return null
+  return (
+    <div className="rounded-lg border border-dashed border-border-strong px-3 py-2.5 text-xs text-muted-foreground">
+      <div className="font-semibold text-foreground">{PLAN_LABEL[account.plan]}</div>
+      <div className="mt-0.5 leading-relaxed">
+        {account.plan === 'enterprise'
+          ? [account.hasSessionScan && 'Session Scan', account.hasReservationsAddon && 'Reservations add-on']
+              .filter(Boolean)
+              .join(' · ') || 'No add-ons'
+          : 'Session Scan and Reservations need Enterprise'}
+      </div>
+    </div>
+  )
+}
+
+export function OrganizerShell() {
+  const { eventId, accountId: routeAccountId } = useParams<{ eventId: string; accountId: string }>()
+  const navigate = useNavigate()
+  const location = useLocation()
+  const { personaId, accountId, clockIso, setAccountAndEvent } = usePrototypeStore()
+  const [mobileNavOpen, setMobileNavOpen] = useState(false)
+
+  const { data: eventDetail } = useEventDetail(eventId)
+  const resolvedAccountId = eventDetail?.account.id ?? routeAccountId ?? accountId
+  const { data: accountDetail } = useAccountDetail(resolvedAccountId)
+
+  const account = eventDetail?.account ?? accountDetail?.account
+  const event = eventDetail?.event
+  const persona =
+    resolvedAccountId === PERSONAS['organizer-small'].accountId
+      ? PERSONAS['organizer-small']
+      : personaId.startsWith('organizer')
+        ? PERSONAS[personaId]
+        : PERSONAS['organizer-enterprise']
+
+  const accountHome = `/organizer/accounts/${resolvedAccountId}`
+  const currentSection = location.pathname.split('/')[3] ?? 'overview'
+
+  const switchEvent = (id: string) => {
+    setAccountAndEvent(resolvedAccountId, id)
+    navigate(`/organizer/${id}/${eventId ? currentSection : 'overview'}`)
+  }
+
+  return (
+    <div className="flex min-h-[calc(100vh-var(--proto-offset,0px))] flex-col bg-background">
+      <header className="sticky top-(--proto-offset,0px) z-30 border-b border-[#DDE1E7] bg-[#F1F3F6]/95 backdrop-blur supports-backdrop-filter:bg-[#F1F3F6]/85">
+        <div className="flex h-14 items-center gap-2 px-3 sm:px-5">
+          {eventId && (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className="lg:hidden"
+              aria-label="Open event navigation"
+              onClick={() => setMobileNavOpen(true)}
+            >
+              <Menu />
+            </Button>
+          )}
+
+          <Link
+            to={accountHome}
+            className="flex shrink-0 items-center gap-2 rounded-md px-1 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            aria-label="EventFlow Organizer, account home"
+          >
+            <EventFlowWordmark className="text-[1.125rem]" />
+            <span className="hidden rounded-md bg-[#E2E6EC] px-1.5 py-0.5 text-[0.6875rem] font-semibold text-[#475063] sm:inline">
+              Organizer
+            </span>
+          </Link>
+
+          <span aria-hidden="true" className="mx-1 hidden h-5 w-px bg-[#D3D8E0] sm:block" />
+
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                aria-label="Switch event"
+                className="flex min-w-0 items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-[#E4E8EE] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none aria-expanded:bg-[#E4E8EE]"
+              >
+                <span className="flex min-w-0 flex-col leading-tight">
+                  <span className="hidden truncate text-[0.6875rem] font-medium text-muted-foreground sm:block">
+                    {account?.name ?? 'Loading account…'}
+                  </span>
+                  <span className="max-w-[46vw] truncate text-sm font-semibold text-foreground sm:max-w-xs">
+                    {event?.name ?? 'All events'}
+                  </span>
+                </span>
+                <ChevronsUpDown className="size-3.5 shrink-0 text-muted-foreground" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-80">
+              <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">
+                {account?.name} events
+              </DropdownMenuLabel>
+              <div className="max-h-80 overflow-y-auto">
+                {accountDetail?.events.map((ev) => {
+                  const phase = getEventPhase(ev, clockIso)
+                  return (
+                    <DropdownMenuItem key={ev.id} onClick={() => switchEvent(ev.id)} className="items-start gap-2.5 py-2">
+                      <span className="mt-0.5 flex size-4 items-center justify-center">
+                        {ev.id === event?.id && <Check className="size-4 text-primary" />}
+                      </span>
+                      <span className="flex min-w-0 flex-1 flex-col">
+                        <span className="truncate font-medium">{ev.name}</span>
+                        <span className="text-xs text-muted-foreground">
+                          {formatDateRange(ev.startDate, ev.endDate)} {ev.startDate.slice(0, 4)} · {ev.city.split(',')[0]}
+                        </span>
+                      </span>
+                      <StatusPill tone={phase.tone} className="mt-0.5">
+                        {phase.label}
+                      </StatusPill>
+                    </DropdownMenuItem>
+                  )
+                })}
+              </div>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={() => navigate(accountHome)}>
+                <LayoutGrid />
+                All events
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+
+          <div className="ml-auto flex shrink-0 items-center gap-2">
+            {event && (
+              <Button variant="outline" size="sm" asChild className="hidden md:inline-flex">
+                <Link to={`/portal/${event.id}`}>
+                  <ExternalLink />
+                  Preview portal
+                </Link>
+              </Button>
+            )}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  aria-label={`User menu: ${persona.name}`}
+                  className="flex items-center gap-2 rounded-full py-1 pr-1 pl-1 transition-colors hover:bg-[#E4E8EE] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:pr-2.5"
+                >
+                  <InitialsAvatar name={persona.name} size="sm" className="bg-primary text-white" />
+                  <span className="hidden text-sm font-medium text-foreground md:inline">{persona.name}</span>
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-60">
+                <DropdownMenuLabel>
+                  <div className="text-sm font-semibold text-foreground">{persona.name}</div>
+                  <div className="text-xs font-normal text-muted-foreground">{persona.role}</div>
+                  <div className="text-xs font-normal text-muted-foreground">{persona.email}</div>
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => navigate(accountHome)}>Account home</DropdownMenuItem>
+                {event && (
+                  <>
+                    <DropdownMenuItem onClick={() => navigate(`/portal/${event.id}`)}>Preview Attendee Portal</DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => navigate(`/register/${event.id}`)}>
+                      Public registration page
+                    </DropdownMenuItem>
+                  </>
+                )}
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => navigate('/')}>Back to Prototype Launcher</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        </div>
+      </header>
+
+      <div className="flex min-w-0 flex-1">
+        {eventId && (
+          <aside className="sticky top-[calc(var(--proto-offset,0px)+3.5rem)] hidden h-[calc(100vh-var(--proto-offset,0px)-3.5rem)] w-64 shrink-0 flex-col gap-5 overflow-y-auto border-r border-sidebar-border bg-sidebar px-3 py-4 scrollbar-thin lg:flex">
+            {event && <EventContextCard event={event} clockIso={clockIso} />}
+            <SidebarNav eventId={eventId} account={account} />
+            <div className="mt-auto">
+              <PlanFooter account={account} />
+            </div>
           </aside>
         )}
 
-        <main className="flex-1 min-w-0 bg-white px-4 py-5 sm:px-6 sm:py-6">
-          <Outlet key={eventId ?? resolvedAccountId} />
+        {eventId && (
+          <Sheet open={mobileNavOpen} onOpenChange={setMobileNavOpen}>
+            <SheetContent side="left" className="w-72 gap-0 overflow-y-auto bg-sidebar p-0">
+              <SheetHeader className="border-b border-border px-4 py-3">
+                <SheetTitle>
+                  <EventFlowWordmark />
+                </SheetTitle>
+                <SheetDescription className="sr-only">Event navigation</SheetDescription>
+              </SheetHeader>
+              <div className="flex flex-col gap-5 px-3 py-4">
+                {event && <EventContextCard event={event} clockIso={clockIso} />}
+                <SidebarNav eventId={eventId} account={account} onNavigate={() => setMobileNavOpen(false)} />
+                <PlanFooter account={account} />
+              </div>
+            </SheetContent>
+          </Sheet>
+        )}
+
+        <main id="main-content" className="min-w-0 flex-1">
+          <div className={cn('mx-auto w-full px-4 py-6 sm:px-6 lg:px-8 lg:py-8', eventId ? 'max-w-[1440px]' : 'max-w-6xl')}>
+            <Outlet key={eventId ?? resolvedAccountId} />
+          </div>
         </main>
       </div>
     </div>

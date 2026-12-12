@@ -54,6 +54,15 @@ The package is named `eventflow-prototype`; the existing `eventflow-lab` checkou
 ## 9. Styling & Component Architecture
 - **Decision:** Use Tailwind CSS v4 with shadcn/ui (Radix Nova, self-hosted Inter Variable), brand blue `#2563EB` for product primary actions/links/active nav/filled stars, and violet exclusively for prototype chrome (`src/prototype/`).
 - **Rationale:** Creates an unmistakable visual boundary between the authentic December 2026 EventFlow product and PM prototype tooling.
+- **Design system (redesign):** The UI was rebuilt around a written design system in `docs/DESIGN.md`:
+  - Tokens in `src/index.css`.
+  - Shared building blocks in `src/components/shared/Page.tsx`.
+  - One page grammar everywhere.
+  - Track identity colors (`src/lib/tracks.ts`, shown as a dot on the brief's gray track chip).
+  - Event-phase badges driven by the demo clock (`src/lib/event-phase.ts`).
+- **Organizer navigation grouping:** The left nav keeps the brief's exact item order but groups it under Plan, Event day, Insights and Setup. An event context card sits above the groups. Below 1024 px the nav moves into a slide-out drawer, not a horizontal strip.
+- **Prototype bar:** The bar is a single 40 px violet row. Its persona chip reflects the screen being viewed (for example, the portal always shows Priyanka), and the stored demo persona is still used for launching. Product shells offset their sticky headers by `--proto-offset`, which is 0 in presentation mode.
+- **No new capabilities from the redesign:** Interest stays a plain current count. There is no capacity ratio bar, trend, forecast or over-capacity alert, because those belong to section 3.6.
 
 ## 10. Simulation Boundaries
 

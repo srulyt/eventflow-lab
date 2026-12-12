@@ -3,6 +3,8 @@ import {
   ArrowLeft,
   Bell,
   CalendarPlus,
+  Check,
+  ChevronRight,
   Clock,
   MapPin,
   Star,
@@ -10,12 +12,11 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
-import { Card, CardContent } from '@/components/ui/card'
 import { Switch } from '@/components/ui/switch'
 import { Label } from '@/components/ui/label'
 import { Separator } from '@/components/ui/separator'
 import { ErrorState, LoadingState } from '@/components/shared/StateViews'
+import { InitialsAvatar, StatusPill, TrackBadge } from '@/components/shared/Page'
 import {
   useCancelReservation,
   useCreateReservation,
@@ -25,11 +26,11 @@ import {
   useToggleStar,
 } from '@/api/hooks'
 import { PRIYANKA_ATTENDEE_ID } from '@/prototype/personas'
-import { formatSessionWhen } from '@/lib/time'
-import { initialsFromName } from '@/lib/format'
+import { formatEventDayLong, formatEventTimeRange, tzShortLabel } from '@/lib/time'
 import { downloadIcs } from '@/lib/ics'
 import { usePrototypeStore } from '@/prototype/store'
 import { cn } from '@/lib/utils'
+import { levelLabel } from './levelLabel'
 
 export function PortalSessionDetailPage() {
   const { eventId, sessionId } = useParams<{ eventId: string; sessionId: string }>()
@@ -113,213 +114,237 @@ export function PortalSessionDetailPage() {
 
   const resStatus = session.reservationStatus
 
+  const agendaButtonClass = cn(
+    'font-semibold',
+    session.isStarred &&
+      'border-primary/30 bg-accent text-accent-foreground shadow-none hover:bg-[#E0EBFF]',
+  )
+  const agendaButtonContent = (
+    <>
+      <Star className={session.isStarred ? 'fill-primary text-primary' : undefined} />
+      {session.isStarred ? 'Added to My Agenda' : 'Add to My Agenda'}
+    </>
+  )
+
   return (
-    <div className="space-y-5">
+    <div className="max-md:pb-20">
       <Link
         to={`/portal/${eventId}/sessions`}
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-[#2563EB] hover:underline"
+        className="-ml-2 mb-3 inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-primary hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       >
-        <ArrowLeft className="h-4 w-4" />
+        <ArrowLeft className="size-4" aria-hidden="true" />
         Back to Sessions
       </Link>
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
-        {/* Left column */}
-        <div className="space-y-6">
-          <div className="space-y-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="secondary" className="bg-neutral-100 text-neutral-700 font-normal">
-                {session.track}
-              </Badge>
-              <Badge variant="outline" className="font-normal">
-                {session.format}
-              </Badge>
-              <Badge variant="outline" className="font-normal text-neutral-600">
-                {session.level}
-              </Badge>
+      <div className="grid gap-x-8 gap-y-6 md:grid-cols-[minmax(0,1fr)_20rem]">
+        {/* Title block */}
+        <header className="space-y-4 md:col-start-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <TrackBadge track={session.track} tracks={event?.tracks} />
+            <StatusPill tone="neutral" dot={false}>
+              {session.format}
+            </StatusPill>
+            <StatusPill tone="neutral" dot={false}>
+              {session.level}
+            </StatusPill>
+          </div>
+
+          <h1 className="text-[1.625rem] leading-tight font-semibold tracking-tight text-foreground sm:text-3xl">
+            {session.title}
+          </h1>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="flex items-start gap-3 rounded-xl border border-border bg-card p-3.5 shadow-card">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-accent text-primary">
+                <Clock className="size-5" aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <div className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                  When
+                </div>
+                <div className="text-sm font-semibold text-foreground">
+                  {formatEventDayLong(session.startTime, timeZone)}
+                </div>
+                <div className="tabular text-sm text-muted-foreground">
+                  {formatEventTimeRange(session.startTime, session.endTime, timeZone)} (
+                  {tzShortLabel(timeZone)})
+                </div>
+              </div>
             </div>
 
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-neutral-950">
-              {session.title}
-            </h1>
-
-            <div className="space-y-1.5 pt-1 text-sm text-neutral-700">
-              <div className="flex items-center gap-2">
-                <Clock className="h-4 w-4 text-neutral-400 shrink-0" />
-                <span>{formatSessionWhen(session.startTime, session.endTime, timeZone)}</span>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <MapPin className="h-4 w-4 text-neutral-400 shrink-0" />
-                <span>
-                  {session.roomName}, Level {session.roomLevel}
-                </span>
+            <div className="flex items-start gap-3 rounded-xl border border-border bg-card p-3.5 shadow-card">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-accent text-primary">
+                <MapPin className="size-5" aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <div className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                  Where
+                </div>
+                <div className="text-sm font-semibold text-foreground">{session.roomName}</div>
+                <div className="text-sm text-muted-foreground">{levelLabel(session.roomLevel)}</div>
                 <Link
                   to={`/portal/${eventId}/map?room=${encodeURIComponent(session.roomName)}`}
-                  className="text-[#2563EB] font-medium hover:underline"
+                  className="mt-0.5 inline-flex min-h-8 items-center gap-0.5 rounded text-sm font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                 >
                   View on venue map
+                  <ChevronRight className="size-3.5" aria-hidden="true" />
                 </Link>
               </div>
             </div>
           </div>
+        </header>
 
-          <Separator />
+        {/* Action card: sticky on desktop, inline on phones (primary action lives in the bottom bar) */}
+        <aside
+          aria-label="Session actions"
+          className="space-y-4 rounded-xl border border-border bg-card p-4 shadow-card md:col-start-2 md:row-span-3 md:row-start-1 md:self-start md:p-5 md:sticky md:top-[calc(var(--proto-offset,0px)+7.5rem)]"
+        >
+          <Button
+            size="lg"
+            className={cn('hidden h-11 w-full md:inline-flex', agendaButtonClass)}
+            variant={session.isStarred ? 'outline' : 'default'}
+            aria-pressed={session.isStarred}
+            disabled={toggleStar.isPending}
+            onClick={() => void handleToggleStar()}
+          >
+            {agendaButtonContent}
+          </Button>
 
-          <section className="space-y-2">
-            <h2 className="text-base font-semibold text-neutral-900">About this session</h2>
-            <p className="text-sm leading-relaxed text-neutral-700">{session.abstract}</p>
-            {session.tags.length > 0 && (
-              <div className="flex flex-wrap gap-1.5 pt-2">
-                {session.tags.map((tg) => (
-                  <Badge key={tg} variant="secondary" className="text-xs font-normal">
-                    #{tg}
-                  </Badge>
-                ))}
-              </div>
-            )}
-          </section>
+          <Button variant="outline" className="h-11 w-full" onClick={handleDownloadIcs}>
+            <CalendarPlus />
+            Add to calendar
+          </Button>
 
-          <Separator />
-
-          <section className="space-y-3">
-            <h2 className="text-base font-semibold text-neutral-900">Speakers</h2>
-            <div className="grid gap-3 sm:grid-cols-2">
-              {session.speakers.map((sp, i) => (
-                <div
-                  key={`${sp.name}-${i}`}
-                  className="flex items-center gap-3 rounded-lg border border-neutral-200 bg-white p-3"
-                >
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-50 text-sm font-semibold text-[#1D4ED8]">
-                    {initialsFromName(sp.name)}
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-sm font-semibold text-neutral-900 truncate">
-                      {sp.name}
-                      {sp.isModerator && (
-                        <span className="ml-1.5 text-xs font-normal text-neutral-500">
-                          (Moderator)
-                        </span>
-                      )}
-                    </div>
-                    <div className="text-xs text-neutral-600 truncate">
-                      {sp.role}
-                      {sp.company ? ` · ${sp.company}` : ''}
-                    </div>
-                  </div>
-                </div>
-              ))}
+          <div className="flex min-h-12 items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 px-3">
+            <div className="flex items-center gap-2">
+              <Bell className="size-4 text-muted-foreground" aria-hidden="true" />
+              <Label htmlFor="session-rem" className="cursor-pointer text-sm font-medium">
+                Reminder 15 min before
+              </Label>
             </div>
-          </section>
-        </div>
+            <Switch
+              id="session-rem"
+              disabled={!session.isStarred || toggleReminder.isPending}
+              checked={session.isStarred && session.reminderEnabled}
+              onCheckedChange={(enabled) => {
+                toggleReminder.mutate(
+                  { sessionId: session.id, enabled },
+                  { onError: (err) => toast.error(err.message) },
+                )
+              }}
+            />
+          </div>
 
-        {/* Right side card */}
-        <div className="space-y-4">
-          <Card className="sticky top-24">
-            <CardContent className="space-y-4 p-5">
-              <Button
-                className={cn(
-                  'w-full min-h-[44px] font-medium',
-                  session.isStarred
-                    ? 'bg-blue-50 text-[#1D4ED8] border border-blue-200 hover:bg-blue-100'
-                    : '',
-                )}
-                variant={session.isStarred ? 'outline' : 'default'}
-                disabled={toggleStar.isPending}
-                onClick={() => void handleToggleStar()}
-              >
-                <Star
-                  className={cn(
-                    'h-4 w-4 mr-2',
-                    session.isStarred ? 'fill-[#2563EB] text-[#2563EB]' : '',
-                  )}
-                />
-                {session.isStarred ? 'Added to My Agenda' : 'Add to My Agenda'}
-              </Button>
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            Session changes are sent to attendees who added this session to My Agenda.
+          </p>
 
-              <Button
-                variant="outline"
-                className="w-full min-h-[42px]"
-                onClick={handleDownloadIcs}
-              >
-                <CalendarPlus className="h-4 w-4 mr-2" />
-                Add to calendar
-              </Button>
-
-              <div className="flex items-center justify-between rounded-md border border-neutral-200 px-3 py-2.5">
-                <div className="flex items-center gap-2">
-                  <Bell className="h-4 w-4 text-neutral-500" />
-                  <Label htmlFor="session-rem" className="text-sm font-normal cursor-pointer">
-                    Reminder 15 min before
-                  </Label>
+          {/* Session Reservation controls (only when reservationRequired) */}
+          {resStatus?.required && (
+            <>
+              <Separator />
+              <div className="space-y-3">
+                <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                  <Ticket className="size-4 text-primary" aria-hidden="true" />
+                  Seat reservation
                 </div>
-                <Switch
-                  id="session-rem"
-                  disabled={!session.isStarred || toggleReminder.isPending}
-                  checked={session.isStarred && session.reminderEnabled}
-                  onCheckedChange={(enabled) => {
-                    toggleReminder.mutate({ sessionId: session.id, enabled }, {
-                      onError: (error) => toast.error(error.message),
-                    })
-                  }}
-                />
-              </div>
 
-              <p className="text-xs text-neutral-500 leading-relaxed">
-                Session changes are sent to attendees who added this session to My Agenda.
-              </p>
-
-              {/* Session Reservation controls (only when reservationRequired) */}
-              {resStatus?.required && (
-                <>
-                  <Separator />
+                {resStatus.isReservedByMe ? (
                   <div className="space-y-2.5">
-                    <div className="flex items-center gap-1.5 text-sm font-semibold text-neutral-900">
-                      <Ticket className="h-4 w-4 text-[#2563EB]" />
-                      Seat reservation
-                    </div>
-
-                    {resStatus.isReservedByMe ? (
-                      <div className="space-y-2">
-                        <Badge className="bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-50">
-                          Seat reserved
-                        </Badge>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="w-full text-red-700 border-red-200 hover:bg-red-50"
-                          disabled={resStatus.isClosed || cancelReservation.isPending}
-                          onClick={() => void handleCancelReservation()}
-                        >
-                          Cancel reservation
-                        </Button>
-                      </div>
-                    ) : resStatus.isClosed ? (
-                      <Button variant="secondary" disabled className="w-full">
-                        Reservations closed
-                      </Button>
-                    ) : resStatus.isFull ? (
-                      <Button variant="secondary" disabled className="w-full">
-                        Fully reserved
-                      </Button>
-                    ) : (
-                      <Button
-                        className="w-full min-h-[42px]"
-                        disabled={createReservation.isPending}
-                        onClick={() => void handleReserve()}
-                      >
-                        Reserve a seat
-                      </Button>
-                    )}
-
-                    <p className="text-xs text-neutral-500">
-                      Reservations close 1 hour before the session.
-                    </p>
+                    <StatusPill tone="success">
+                      <Check className="size-3" aria-hidden="true" />
+                      Seat reserved
+                    </StatusPill>
+                    <Button
+                      variant="outline"
+                      className="h-11 w-full border-[#F5C2C0] text-[#B42318] hover:bg-danger-soft hover:text-[#B42318]"
+                      disabled={resStatus.isClosed || cancelReservation.isPending}
+                      onClick={() => void handleCancelReservation()}
+                    >
+                      Cancel reservation
+                    </Button>
                   </div>
-                </>
-              )}
-            </CardContent>
-          </Card>
-        </div>
+                ) : resStatus.isClosed ? (
+                  <Button variant="secondary" disabled className="h-11 w-full">
+                    Reservations closed
+                  </Button>
+                ) : resStatus.isFull ? (
+                  <Button variant="secondary" disabled className="h-11 w-full">
+                    Fully reserved
+                  </Button>
+                ) : (
+                  <Button
+                    className="h-11 w-full"
+                    disabled={createReservation.isPending}
+                    onClick={() => void handleReserve()}
+                  >
+                    Reserve a seat
+                  </Button>
+                )}
+
+                <p className="text-xs text-muted-foreground">
+                  Reservations close 1 hour before the session.
+                </p>
+              </div>
+            </>
+          )}
+        </aside>
+
+        <section className="space-y-3 md:col-start-1">
+          <h2 className="text-lg font-semibold text-foreground">About this session</h2>
+          <p className="text-[0.9375rem] leading-relaxed text-foreground/90">{session.abstract}</p>
+          {session.tags.length > 0 && (
+            <ul className="flex flex-wrap gap-1.5 pt-1" aria-label="Tags">
+              {session.tags.map((tg) => (
+                <li key={tg}>
+                  <StatusPill tone="info" dot={false}>
+                    #{tg}
+                  </StatusPill>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section className="space-y-3 md:col-start-1">
+          <h2 className="text-lg font-semibold text-foreground">Speakers</h2>
+          <ul className="grid gap-3 sm:grid-cols-2">
+            {session.speakers.map((sp, i) => (
+              <li
+                key={`${sp.name}-${i}`}
+                className="flex items-center gap-3 rounded-xl border border-border bg-card p-3.5 shadow-card"
+              >
+                <InitialsAvatar name={sp.name} size="lg" />
+                <div className="min-w-0">
+                  <div className="truncate text-sm font-semibold text-foreground">{sp.name}</div>
+                  <div className="truncate text-[0.8125rem] text-muted-foreground">
+                    {sp.role}
+                    {sp.company ? ` · ${sp.company}` : ''}
+                  </div>
+                  {sp.isModerator && (
+                    <StatusPill tone="neutral" dot={false} className="mt-1">
+                      Moderator
+                    </StatusPill>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
+
+      {/* Phone bottom action bar, sitting above the tab bar */}
+      <div className="fixed inset-x-0 bottom-[calc(3.8125rem+env(safe-area-inset-bottom))] z-30 border-t border-border bg-card/95 px-4 py-2.5 shadow-raised backdrop-blur md:hidden">
+        <Button
+          size="lg"
+          className={cn('h-12 w-full text-[0.9375rem]', agendaButtonClass)}
+          variant={session.isStarred ? 'outline' : 'default'}
+          aria-pressed={session.isStarred}
+          disabled={toggleStar.isPending}
+          onClick={() => void handleToggleStar()}
+        >
+          {agendaButtonContent}
+        </Button>
       </div>
     </div>
   )

@@ -46,40 +46,61 @@
     --radius-2xl: calc(var(--radius) * 1.8);
     --radius-3xl: calc(var(--radius) * 2.2);
     --radius-4xl: calc(var(--radius) * 2.6);
+    --color-primary-hover: var(--primary-hover);
+    --color-success: var(--success);
+    --color-success-soft: var(--success-soft);
+    --color-warning: var(--warning);
+    --color-warning-soft: var(--warning-soft);
+    --color-danger-soft: var(--danger-soft);
+    --color-info-soft: var(--info-soft);
+    --color-border-strong: var(--border-strong);
+    --shadow-card: 0 1px 2px rgb(16 24 40 / 0.04), 0 1px 3px rgb(16 24 40 / 0.04);
+    --shadow-raised: 0 1px 2px rgb(16 24 40 / 0.05), 0 4px 12px -2px rgb(16 24 40 / 0.08);
+    --shadow-pop: 0 12px 32px -8px rgb(16 24 40 / 0.18), 0 2px 6px rgb(16 24 40 / 0.06);
 }
 
 :root {
-    --background: oklch(1 0 0);
-    --foreground: oklch(0.145 0 0);
-    --card: oklch(1 0 0);
-    --card-foreground: oklch(0.145 0 0);
-    --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.145 0 0);
+    --proto-offset: 0px;
+    /* EventFlow design tokens: cool-neutral canvas, white surfaces, brand blue */
+    --background: #F6F7F9;
+    --foreground: #0E1525;
+    --card: #FFFFFF;
+    --card-foreground: #0E1525;
+    --popover: #FFFFFF;
+    --popover-foreground: #0E1525;
     --primary: #2563EB;
+    --primary-hover: #1D4ED8;
     --primary-foreground: #FFFFFF;
-    --secondary: oklch(0.968 0.004 247.858);
-    --secondary-foreground: oklch(0.205 0 0);
-    --muted: oklch(0.968 0.004 247.858);
-    --muted-foreground: oklch(0.46 0.01 256);
-    --accent: oklch(0.955 0.015 255);
+    --secondary: #EFF1F5;
+    --secondary-foreground: #1F2937;
+    --muted: #F1F3F6;
+    --muted-foreground: #5A6372;
+    --accent: #EEF4FF;
     --accent-foreground: #1D4ED8;
     --destructive: #DC2626;
-    --border: oklch(0.91 0.005 255);
-    --input: oklch(0.89 0.006 255);
+    --success: #0F7B55;
+    --success-soft: #E7F6EF;
+    --warning: #A35A06;
+    --warning-soft: #FEF4E2;
+    --danger-soft: #FDECEC;
+    --info-soft: #EEF4FF;
+    --border: #E3E6EB;
+    --border-strong: #CDD3DC;
+    --input: #D3D8E0;
     --ring: #2563EB;
     --chart-1: #2563EB;
-    --chart-2: #0EA5E9;
-    --chart-3: #6366F1;
-    --chart-4: #10B981;
-    --chart-5: #F59E0B;
-    --radius: 0.5rem;
-    --sidebar: #F8FAFC;
-    --sidebar-foreground: oklch(0.205 0 0);
+    --chart-2: #93B4F5;
+    --chart-3: #0D9488;
+    --chart-4: #D97706;
+    --chart-5: #DB2777;
+    --radius: 0.625rem;
+    --sidebar: #FBFCFD;
+    --sidebar-foreground: #1F2937;
     --sidebar-primary: #2563EB;
     --sidebar-primary-foreground: #FFFFFF;
-    --sidebar-accent: #EFF6FF;
+    --sidebar-accent: #EAF1FE;
     --sidebar-accent-foreground: #1D4ED8;
-    --sidebar-border: oklch(0.91 0.005 255);
+    --sidebar-border: #E3E6EB;
     --sidebar-ring: #2563EB;
 }
 
@@ -120,20 +141,58 @@
 @layer base {
   * {
     @apply border-border outline-ring/50;
-    }
+  }
 
-    .toaster[data-sonner-toaster],
-    .toaster [data-sonner-toast] {
-      pointer-events: none;
-    }
-
-    .toaster [data-sonner-toast] button {
-      pointer-events: auto;
-    }
-  body {
-    @apply bg-background text-foreground;
-    }
   html {
     @apply font-sans;
-    }
+    font-feature-settings: "cv11", "ss01", "ss03";
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+  }
+
+  h1, h2, h3, h4 {
+    letter-spacing: -0.012em;
+  }
+
+  ::selection {
+    background: rgb(37 99 235 / 0.18);
+  }
+
+  .toaster[data-sonner-toaster],
+  .toaster [data-sonner-toast] {
+    pointer-events: none;
+  }
+
+  .toaster [data-sonner-toast] button {
+    pointer-events: auto;
+  }
+}
+
+@layer utilities {
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .scrollbar-none {
+    scrollbar-width: none;
+  }
+
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: #CDD3DC transparent;
+  }
+
+  .bg-dot-grid {
+    background-image: radial-gradient(rgb(14 21 37 / 0.07) 1px, transparent 1px);
+    background-size: 16px 16px;
+  }
 }

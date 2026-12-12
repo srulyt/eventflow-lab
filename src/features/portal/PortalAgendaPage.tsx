@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { Bell, Calendar, Download, Star } from 'lucide-react'
+import { Bell, Calendar, Download, MapPin, Star } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { Label } from '@/components/ui/label'
-import { Badge } from '@/components/ui/badge'
 import { EmptyState, ErrorState, LoadingState } from '@/components/shared/StateViews'
+import { PageHeader, StatusPill, TrackBadge } from '@/components/shared/Page'
 import {
   useEventDetail,
   useMyAgenda,
@@ -18,8 +18,7 @@ import { PRIYANKA_ATTENDEE_ID } from '@/prototype/personas'
 import {
   formatEventDayKey,
   formatEventDayLong,
-  formatEventDayShort,
-  formatEventTimeRange,
+  formatEventTime,
   localToUtcIso,
   tzShortLabel,
 } from '@/lib/time'
@@ -30,7 +29,7 @@ import {
   AgendaOverlapCardBadge,
 } from '@/ideas/agenda-overlap-warning/AgendaOverlapWarning'
 import { findOverlappingSessionIds } from '@/ideas/agenda-overlap-warning/overlapUtils'
-import { cn } from '@/lib/utils'
+import { DayChips } from './portal-ui'
 
 export function PortalAgendaPage() {
   const { eventId } = useParams<{ eventId: string }>()
@@ -114,96 +113,74 @@ export function PortalAgendaPage() {
       : formatEventDayLong(localToUtcIso(selectedDay, '12:00', timeZone), timeZone)
 
   return (
-    <div className="space-y-5">
-      {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold text-neutral-950">My Agenda</h1>
-          <p className="mt-1 text-sm text-neutral-600">
-            {sessions.length} starred {sessions.length === 1 ? 'session' : 'sessions'} |{' '}
-            {headerDayLabel}
-          </p>
-        </div>
+    <div>
+      <PageHeader
+        eyebrow={event?.name}
+        title="My Agenda"
+        description={`${sessions.length} starred ${sessions.length === 1 ? 'session' : 'sessions'} | ${headerDayLabel}`}
+        className="mb-4"
+        actions={
+          <>
+            <div className="flex min-h-11 items-center gap-2.5 rounded-lg border border-border bg-card px-3 shadow-card">
+              <Bell className="size-4 text-muted-foreground" aria-hidden="true" />
+              <Label htmlFor="global-reminders" className="cursor-pointer text-sm font-medium">
+                Reminders
+              </Label>
+              <Switch
+                id="global-reminders"
+                checked={agenda?.attendee?.remindersEnabled ?? true}
+                disabled={!agenda?.attendee || updatePrefs.isPending}
+                onCheckedChange={(checked) => {
+                  updatePrefs.mutate(
+                    { remindersEnabled: checked },
+                    {
+                      onSuccess: () =>
+                        toast.success(
+                          checked ? 'Session reminders turned on' : 'Session reminders turned off',
+                        ),
+                      onError: (err) => toast.error(err.message),
+                    },
+                  )
+                }}
+              />
+            </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-2 rounded-lg border border-neutral-200 bg-white px-3 py-1.5">
-            <Bell className="h-4 w-4 text-neutral-500" />
-            <Label htmlFor="global-reminders" className="text-xs font-medium cursor-pointer">
-              Reminders
-            </Label>
-            <Switch
-              id="global-reminders"
-              checked={agenda?.attendee?.remindersEnabled ?? true}
-              disabled={!agenda?.attendee || updatePrefs.isPending}
-              onCheckedChange={(checked) => {
-                updatePrefs.mutate({ remindersEnabled: checked }, {
-                  onSuccess: () => toast.success(checked ? 'Session reminders turned on' : 'Session reminders turned off'),
-                  onError: (error) => toast.error(error.message),
-                })
-              }}
-            />
-          </div>
-
-          <Button
-            size="sm"
-            disabled={sessions.length === 0}
-            onClick={handleExportCalendar}
-          >
-            <Download className="h-4 w-4 mr-1.5" />
-            Export to calendar
-          </Button>
-        </div>
-      </div>
-
-      {/* Day chips */}
-      {days.length > 0 && (
-        <div role="group" aria-label="Filter agenda by day" className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            aria-pressed={selectedDay === 'all'}
-            onClick={() => setSelectedDay('all')}
-            className={cn(
-              'rounded-full px-3.5 py-1.5 text-xs font-medium transition min-h-[34px]',
-              selectedDay === 'all'
-                ? 'bg-[#2563EB] text-white'
-                : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200',
-            )}
-          >
-            All days
-          </button>
-          {days.map((d) => (
-            <button
-              key={d}
-              type="button"
-              aria-pressed={selectedDay === d}
-              onClick={() => setSelectedDay(d)}
-              className={cn(
-                'rounded-full px-3.5 py-1.5 text-xs font-medium transition min-h-[34px]',
-                selectedDay === d
-                  ? 'bg-[#2563EB] text-white'
-                  : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200',
-              )}
+            <Button
+              className="h-11 sm:h-9"
+              disabled={sessions.length === 0}
+              onClick={handleExportCalendar}
             >
-              {formatEventDayShort(localToUtcIso(d, '12:00', timeZone), timeZone)}
-            </button>
-          ))}
-        </div>
+              <Download />
+              Export to calendar
+            </Button>
+          </>
+        }
+      />
+
+      {days.length > 0 && (
+        <DayChips
+          className="mb-5"
+          days={days}
+          value={selectedDay}
+          onChange={setSelectedDay}
+          timeZone={timeZone}
+          label="Filter agenda by day"
+        />
       )}
 
-      {/* Starred session cards */}
       {sessions.length === 0 ? (
         <EmptyState
-          icon={<Calendar className="h-9 w-9 text-neutral-400" />}
-          title="No starred sessions yet"
-          description="Star sessions from the catalog to build your personal agenda and export it to your calendar."
+          icon={<Calendar />}
+          title="Your agenda is empty"
+          description="Star sessions in the catalog to build your personal agenda, then export it to your calendar."
           action={
-            <Button size="sm" asChild>
+            <Button asChild className="h-11 sm:h-9">
               <Link to={`/portal/${eventId}/sessions`}>Browse sessions</Link>
             </Button>
           }
         />
       ) : (
-        <div className="space-y-6">
+        <div className="space-y-8">
           {groupedByDay.map(([dayKey, daySessions]) => {
             const dayTitle = formatEventDayLong(localToUtcIso(dayKey, '12:00', timeZone), timeZone)
             const overlapMap =
@@ -211,7 +188,7 @@ export function PortalAgendaPage() {
 
             return (
               <section key={dayKey} className="space-y-3">
-                <h2 className="text-sm font-semibold uppercase tracking-wide text-neutral-500">
+                <h2 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
                   {dayTitle}
                 </h2>
 
@@ -220,77 +197,96 @@ export function PortalAgendaPage() {
                   <AgendaOverlapBanner sessions={daySessions} dayLabel={dayTitle} />
                 )}
 
-                <div className="space-y-2.5">
+                <ol>
                   {daySessions.map((s) => (
-                    <div
-                      key={s.id}
-                      className="flex flex-col sm:flex-row sm:items-center gap-3 rounded-lg border border-neutral-200 border-l-4 border-l-[#2563EB] bg-white p-4 shadow-2xs"
-                    >
-                      <div className="w-32 shrink-0 text-sm font-semibold text-neutral-900 tabular-nums">
-                        {formatEventTimeRange(s.startTime, s.endTime, timeZone)}
-                      </div>
-
-                      <div className="flex-1 min-w-0 space-y-1">
-                        <Link
-                          to={`/portal/${eventId}/sessions/${s.id}`}
-                          className="text-base font-semibold text-neutral-950 hover:text-[#2563EB] hover:underline"
-                        >
-                          {s.title}
-                        </Link>
-                        <div className="text-xs text-neutral-600">
-                          {s.roomName} ({s.roomLevel}) | {s.track}
+                    <li key={s.id} className="group/item flex gap-2.5 sm:gap-4">
+                      <div className="w-12 shrink-0 pt-4 text-right sm:w-14">
+                        <div className="tabular text-[0.9375rem] leading-none font-semibold text-foreground">
+                          {formatEventTime(s.startTime, timeZone)}
                         </div>
-                        <div className="flex flex-wrap items-center gap-2 pt-1">
-                          {s.reservationStatus?.isReservedByMe && (
-                            <Badge className="bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-50 text-[11px]">
-                              Seat reserved
-                            </Badge>
-                          )}
-                          {/* Example Idea Flag — Variant B (OFF by default in Dec 2026 baseline) */}
-                          {overlapVariant === 'variant-b' && (
-                            <AgendaOverlapCardBadge conflictingTitles={overlapMap?.get(s.id)} />
-                          )}
+                        <div className="tabular mt-1 text-xs text-muted-foreground">
+                          {formatEventTime(s.endTime, timeZone)}
                         </div>
                       </div>
 
-                      <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-neutral-100">
-                        <div className="flex items-center gap-1.5">
-                          <Switch
-                            id={`rem-${s.id}`}
-                            checked={s.reminderEnabled}
-                            onCheckedChange={(enabled) => {
-                              toggleReminder.mutate({ sessionId: s.id, enabled }, {
-                                onError: (error) => toast.error(error.message),
-                              })
-                            }}
-                          />
-                          <Label
-                            htmlFor={`rem-${s.id}`}
-                            className="text-xs text-neutral-600 cursor-pointer whitespace-nowrap"
+                      <div aria-hidden="true" className="relative w-3 shrink-0">
+                        <span className="absolute top-0 -bottom-3 left-1/2 w-px -translate-x-1/2 bg-border-strong group-first/item:top-5 group-last/item:bottom-auto group-last/item:h-5" />
+                        <span className="relative mt-4 block size-3 rounded-full border-2 border-primary bg-card" />
+                      </div>
+
+                      <div className="mb-3 min-w-0 flex-1 rounded-xl border border-border border-l-4 border-l-primary bg-card p-4 shadow-card">
+                        <div className="flex items-start justify-between gap-2">
+                          <Link
+                            to={`/portal/${eventId}/sessions/${s.id}`}
+                            className="rounded text-[0.9375rem] leading-snug font-semibold text-foreground hover:text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                           >
-                            Reminder 15 min before
-                          </Label>
+                            {s.title}
+                          </Link>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            className="-mt-2 -mr-2.5 -mb-2 size-11 shrink-0 rounded-full"
+                            aria-label="Remove from My Agenda"
+                            disabled={toggleStar.isPending}
+                            onClick={() => {
+                              toggleStar.mutate(
+                                { sessionId: s.id, star: false },
+                                {
+                                  onSuccess: () =>
+                                    toast.success(`Removed "${s.title}" from My Agenda`),
+                                  onError: (err) => toast.error(err.message),
+                                },
+                              )
+                            }}
+                          >
+                            <Star className="size-6 fill-primary text-primary" />
+                          </Button>
                         </div>
 
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          className="h-10 w-10 rounded-full"
-                          aria-label="Remove from My Agenda"
-                          onClick={() => {
-                            toggleStar.mutate({ sessionId: s.id, star: false }, {
-                              onSuccess: () => toast.success(`Removed "${s.title}" from My Agenda`),
-                              onError: (error) => toast.error(error.message),
-                            })
-                          }}
-                        >
-                          <Star className="h-5 w-5 fill-[#2563EB] text-[#2563EB]" />
-                        </Button>
+                        <div className="mt-2 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[0.8125rem] text-muted-foreground">
+                            <span className="inline-flex items-center gap-1">
+                              <MapPin className="size-3.5" aria-hidden="true" />
+                              {s.roomName} ({s.roomLevel})
+                            </span>
+                            <TrackBadge track={s.track} tracks={event?.tracks} />
+                          </div>
+
+                          <div className="mt-2 flex min-h-11 items-center gap-2.5 border-t border-border/80 pt-2 sm:mt-0 sm:border-t-0 sm:pt-0">
+                            <Switch
+                              id={`rem-${s.id}`}
+                              checked={s.reminderEnabled}
+                              onCheckedChange={(enabled) => {
+                                toggleReminder.mutate(
+                                  { sessionId: s.id, enabled },
+                                  { onError: (err) => toast.error(err.message) },
+                                )
+                              }}
+                            />
+                            <Label
+                              htmlFor={`rem-${s.id}`}
+                              className="cursor-pointer text-[0.8125rem] whitespace-nowrap text-muted-foreground"
+                            >
+                              Reminder 15 min before
+                            </Label>
+                          </div>
+                        </div>
+
+                        {(s.reservationStatus?.isReservedByMe || overlapVariant === 'variant-b') && (
+                          <div className="mt-1 flex flex-wrap items-center gap-2">
+                            {s.reservationStatus?.isReservedByMe && (
+                              <StatusPill tone="success">Seat reserved</StatusPill>
+                            )}
+                            {/* Example Idea Flag — Variant B (OFF by default in Dec 2026 baseline) */}
+                            {overlapVariant === 'variant-b' && (
+                              <AgendaOverlapCardBadge conflictingTitles={overlapMap?.get(s.id)} />
+                            )}
+                          </div>
+                        )}
                       </div>
-                    </div>
+                    </li>
                   ))}
-                </div>
+                </ol>
               </section>
             )
           })}
@@ -298,7 +294,7 @@ export function PortalAgendaPage() {
       )}
 
       {/* Required footnote */}
-      <p className="text-xs text-neutral-500">
+      <p className="mt-6 text-xs leading-relaxed text-muted-foreground">
         Times shown in event time ({tzShortLabel(timeZone)}). Starred sessions sync to your calendar
         when you export.
       </p>

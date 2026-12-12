@@ -14,6 +14,7 @@ Always read `docs/eventflow-product-today.md` before changing product behavior s
 6. **One demo clock.** All current-time checks in both UI and MSW handlers must use `getDemoNowIso()` / `clockIso` from `src/prototype/clock.ts` (never raw `Date.now()` or `new Date()` for "now").
 7. **No dead ends.** Every control must work plausibly against the mock API, and every data view must render loading, empty, and error states.
 8. **Keep `npm run check` green.** Always run `npm run check` (`typecheck`, `lint`, `test`, `build`) before finishing any change.
+9. **Follow the design system.** Build UI with the tokens and shared building blocks described in `docs/DESIGN.md` (`src/components/shared/Page.tsx`, `StateViews.tsx`) so new screens and ideas look native to EventFlow.
 
 ## Data Flow
 
