@@ -39,7 +39,7 @@ Prototype chrome (`src/prototype/`) stays visibly different: deep violet, compac
   - `InitialsAvatar` and `DescriptionList`.
 - `src/components/shared/StateViews.tsx`: `LoadingState` (skeleton table), `ErrorState` (with retry) and `EmptyState` (icon, title, description, action).
 - `src/lib/event-phase.ts`: `getEventPhase(event, clockIso)` returns an Upcoming, Live or Completed label, a detail string and a pill tone, all driven by the demo clock.
-- shadcn/ui primitives in `src/components/ui/`: Button (default h-9, `sm` h-8), Input/Select h-9, Tabs (`variant="line"` for page-level tabs), Sheet, Dialog, Tooltip, ToggleGroup, Breadcrumb, HoverCard and others.
+- shadcn/ui primitives in `src/components/ui/`: Button (default h-9, `sm` h-8), Input/Select h-9, Tabs (`variant="line"` for page-level tabs), Sheet, Dialog, Tooltip, ToggleGroup and others.
 
 ## Page grammar
 
